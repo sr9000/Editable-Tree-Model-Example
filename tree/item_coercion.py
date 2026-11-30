@@ -1,7 +1,6 @@
 import base64
 import binascii
 import datetime
-import gzip
 import zlib
 from typing import Any
 
@@ -627,16 +626,10 @@ def compute_editable(json_type: JsonType, value: Any, editable_blob_limit: int) 
         match json_type:
             case _ if json_type in TEXT_FAMILY or json_type in (JsonType.SECRET_LINE, JsonType.SECRET_TEXT):
                 return True
-            case JsonType.BYTES:
-                base64.b64decode(value, validate=True)
-                return True
-            case JsonType.ZLIB:
-                raw = base64.b64decode(value, validate=True)
-                zlib.decompress(raw)
-                return True
-            case JsonType.GZIP:
-                raw = base64.b64decode(value, validate=True)
-                gzip.decompress(raw)
+            case _ if is_binary(json_type):
+                if not isinstance(value, str):
+                    return False
+                decode_bytes(value, json_type)
                 return True
             case _:
                 return True

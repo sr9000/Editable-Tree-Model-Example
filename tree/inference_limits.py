@@ -15,6 +15,8 @@ previews. No bypass flag: previews are always capped.
 This module imports only ``settings`` and standard-library modules.
 """
 
+import base64
+import binascii
 import re
 
 from settings import (
@@ -87,3 +89,50 @@ def format_preview_decode_allowed(byte_count: int) -> bool:
     No bypass flag: previews are always capped.
     """
     return byte_count <= FORMAT_PREVIEW_DECODE_LIMIT_BYTES
+
+
+# ASCII whitespace only: this covers MIME wrapping and indentation without
+# letting exotic Unicode separators manufacture a payload.
+_ASCII_WHITESPACE = frozenset(" \t\r\n\f\v")
+_ASCII_WHITESPACE_TABLE = {ord(ch): None for ch in _ASCII_WHITESPACE}
+_URLSAFE_TO_STANDARD = str.maketrans("-_", "+/")
+
+
+def normalize_encoded_text(text: str) -> str:
+    """Remove ASCII whitespace from *text*, returning the original when clean."""
+    if not text or not any(ch in _ASCII_WHITESPACE for ch in text):
+        return text
+    return text.translate(_ASCII_WHITESPACE_TABLE)
+
+
+def canonical_core(text: str) -> str:
+    """Return the normalised payload with trailing ``=`` padding removed."""
+    return normalize_encoded_text(text).rstrip("=")
+
+
+def decode_core(core: str, *, urlsafe: bool = False) -> bytes:
+    """Decode a padding-free base64 core, validating the alphabet strictly."""
+    if not core:
+        raise ValueError("empty base64 payload")
+    if len(core) % 4 == 1:
+        raise ValueError("invalid base64 length")
+    padded = core + "=" * (-len(core) % 4)
+    if urlsafe:
+        padded = padded.translate(_URLSAFE_TO_STANDARD)
+    return base64.b64decode(padded, validate=True)
+
+
+def encode_core(raw: bytes, *, urlsafe: bool = False) -> str:
+    """Encode *raw* with the matching alphabet and strip padding."""
+    encoder = base64.urlsafe_b64encode if urlsafe else base64.b64encode
+    return encoder(raw).decode("ascii").rstrip("=")
+
+
+def canonical_round_trip(text: str, *, urlsafe: bool = False) -> bool:
+    """Return True when decoding then re-encoding reproduces the core exactly."""
+    core = canonical_core(text)
+    try:
+        raw = decode_core(core, urlsafe=urlsafe)
+    except (binascii.Error, ValueError):
+        return False
+    return encode_core(raw, urlsafe=urlsafe) == core
