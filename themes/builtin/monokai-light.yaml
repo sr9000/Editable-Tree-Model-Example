@@ -66,6 +66,14 @@ types:
   gzip:
     fg: '#6C3FBF'
     italic: true
+  bytes_url:
+    fg: '#6C3FBF'
+  zlib_url:
+    fg: '#6C3FBF'
+    italic: true
+  gzip_url:
+    fg: '#6C3FBF'
+    italic: true
   rgb:
     fg: '#1a5fb4'
   rgba:
@@ -106,6 +114,9 @@ icons:
     bytes: attachment_line
     zlib: file_zip_line
     gzip: file_zip_line
+    bytes_url: attachment_line
+    zlib_url: file_zip_line
+    gzip_url: file_zip_line
     rgb: paint_brush_line
     rgba: paint_brush_ai_line
     'null': dot_circle_line

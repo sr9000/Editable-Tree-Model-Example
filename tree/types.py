@@ -291,6 +291,9 @@ class JsonType(StrEnum):
     BYTES = "bytes"  # base64
     ZLIB = "zlib"  # base64+zlib
     GZIP = "gzip"  # base64+gzip
+    BYTES_URL = "bytes (url)"  # base64url
+    ZLIB_URL = "zlib (url)"  # base64url+zlib
+    GZIP_URL = "gzip (url)"  # base64url+gzip
 
     # Color (HTML hex format with leading #)
     COLOR_RGB = "rgb"  # #rgb / #rrggbb
@@ -373,6 +376,59 @@ PSEUDO_FAMILY: frozenset[JsonType] = PSEUDO_TEXT_FAMILY | frozenset({JsonType.RA
 # Types the user can pick from the type combobox. Pseudo types are excluded
 # because they are derived purely from content.
 USER_SELECTABLE_TYPES: tuple[JsonType, ...] = tuple(t for t in JsonType if t not in PSEUDO_FAMILY)
+
+# Binary value family: standard and URL-safe base64, each optionally compressed.
+BINARY_FAMILY: frozenset[JsonType] = frozenset(
+    {
+        JsonType.BYTES,
+        JsonType.ZLIB,
+        JsonType.GZIP,
+        JsonType.BYTES_URL,
+        JsonType.ZLIB_URL,
+        JsonType.GZIP_URL,
+    }
+)
+_COMPRESSED_FAMILY: frozenset[JsonType] = frozenset(
+    {JsonType.ZLIB, JsonType.GZIP, JsonType.ZLIB_URL, JsonType.GZIP_URL}
+)
+_URLSAFE_FAMILY: frozenset[JsonType] = frozenset({JsonType.BYTES_URL, JsonType.ZLIB_URL, JsonType.GZIP_URL})
+_STANDARD_EQUIVALENT: dict[JsonType, JsonType] = {
+    JsonType.BYTES_URL: JsonType.BYTES,
+    JsonType.ZLIB_URL: JsonType.ZLIB,
+    JsonType.GZIP_URL: JsonType.GZIP,
+}
+_URLSAFE_EQUIVALENT: dict[JsonType, JsonType] = {
+    JsonType.BYTES: JsonType.BYTES_URL,
+    JsonType.ZLIB: JsonType.ZLIB_URL,
+    JsonType.GZIP: JsonType.GZIP_URL,
+}
+
+
+def is_binary(json_type: JsonType) -> bool:
+    """Return True for any binary value type (standard or URL-safe)."""
+    return json_type in BINARY_FAMILY
+
+
+def is_compressed(json_type: JsonType) -> bool:
+    """Return True for binary types whose payload is zlib/gzip compressed."""
+    return json_type in _COMPRESSED_FAMILY
+
+
+def is_urlsafe(json_type: JsonType) -> bool:
+    """Return True for binary types that use the URL-safe base64 alphabet."""
+    return json_type in _URLSAFE_FAMILY
+
+
+def standard_equivalent(json_type: JsonType) -> JsonType:
+    """Return the standard-alphabet counterpart of a binary type, else itself."""
+    return _STANDARD_EQUIVALENT.get(json_type, json_type)
+
+
+def urlsafe_equivalent(json_type: JsonType) -> JsonType:
+    """Return the URL-safe counterpart of a binary type, else itself."""
+    return _URLSAFE_EQUIVALENT.get(json_type, json_type)
+
+
 SECRET_FAMILY: frozenset[JsonType] = frozenset({JsonType.SECRET_LINE, JsonType.SECRET_TEXT})
 COLOR_FAMILY: frozenset[JsonType] = frozenset({JsonType.COLOR_RGB, JsonType.COLOR_RGBA})
 DATETIME_FAMILY: frozenset[JsonType] = frozenset(

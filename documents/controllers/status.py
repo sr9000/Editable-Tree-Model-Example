@@ -2,7 +2,7 @@ from PySide6.QtCore import QModelIndex
 
 from tree.codecs.bytes_codec import decode_bytes
 from tree.item import JsonTreeItem
-from tree.types import TEXT_FAMILY, JsonType
+from tree.types import TEXT_FAMILY, JsonType, is_binary
 from units import counts, format_bytes
 
 
@@ -22,7 +22,7 @@ def size_hint_for_item(item: JsonTreeItem) -> str | None:
         return f"{counts(item.child_count())} items"
     if item.json_type is JsonType.OBJECT:
         return f"{counts(item.child_count())} keys"
-    if item.json_type in (JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP):
+    if is_binary(item.json_type):
         try:
             raw = decode_bytes(str(item.value or ""), item.json_type)
         except Exception:

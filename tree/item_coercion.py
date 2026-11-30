@@ -28,7 +28,7 @@ from tree.stubs import (
     stub_percent,
     stub_string,
 )
-from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, JsonType
+from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, JsonType, is_binary
 from units.number_affix import AffixKind, NumberAffix, format_number_affix, parse_number_affix
 
 # ---------------------------------------------------------------------------
@@ -433,7 +433,7 @@ def coerce_value_for_type(
                 # use the normal fallback path instead of reinterpreting raw digits.
                 return (False, None) if strict else (True, stub_integer())
             # bytes-family → decoded length is a meaningful integer
-            if isinstance(value, str) and old_type in (JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP):
+            if isinstance(value, str) and is_binary(old_type):
 
                 try:
                     return True, len(decode_bytes(value, old_type))
@@ -541,7 +541,7 @@ def coerce_value_for_type(
             if isinstance(value, bool):
                 return True, "true" if value else "false"
             # Bytes-family → decode and surface the underlying text when printable.
-            if isinstance(value, str) and old_type in (JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP):
+            if isinstance(value, str) and is_binary(old_type):
 
                 try:
                     raw = decode_bytes(value, old_type)
@@ -571,7 +571,7 @@ def coerce_value_for_type(
             return True, _now_for_type(json_type)
 
         # 3.4: encode-on-switch; use old_type for lossless cross-format re-encoding
-        case JsonType.BYTES | JsonType.ZLIB | JsonType.GZIP:
+        case _ if is_binary(json_type):
 
             if value is None:
                 return (True, "") if strict else (True, encode_bytes(stub_bytes_raw(), json_type))
@@ -579,7 +579,7 @@ def coerce_value_for_type(
             if isinstance(value, str) and _looks_valid_for(json_type, value):
                 return True, value
             # 2) re-encode from the known old bytes-like kind (cross-format switch)
-            if isinstance(value, str) and value and old_type in (JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP):
+            if isinstance(value, str) and value and is_binary(old_type):
                 try:
                     raw = decode_bytes(value, old_type)
                     return True, encode_bytes(raw, json_type)

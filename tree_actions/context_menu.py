@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QComboBox, QFileDialog, QMenu, QMessageBox, QTreeV
 
 from state.edit_limits import get_attach_file_warning_limit_bytes
 from tree.codecs.bytes_codec import decode_bytes, encode_bytes
-from tree.types import JsonType
+from tree.types import JsonType, is_binary
 from tree_actions._tab_lookup import find_owning_tab
 from tree_actions.clipboard import copy_selection, copy_selection_value_only, copy_selection_with_name
 from tree_actions.field_case import FIELD_CASE_LABELS, FIELD_CASE_ORDER
@@ -38,8 +38,6 @@ from tree_actions.structure import (
     sort_selection_keys,
     switch_selection_case,
 )
-
-_BASE64_TYPES = {JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP}
 
 
 def _add(menu: QMenu, text: str, slot, *, enabled: bool = True, shortcut: str | None = None):
@@ -195,7 +193,7 @@ def _selected_base64_value_index(tree_view: QTreeView):
         return None
     row0 = _row0(source_model, rows[0])
     item = source_model.get_item(row0)
-    if item is source_model.root_item or item.json_type not in _BASE64_TYPES:
+    if item is source_model.root_item or not is_binary(item.json_type):
         return None
     return row0.siblingAtColumn(2)
 

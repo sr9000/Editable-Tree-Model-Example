@@ -11,7 +11,7 @@ from mpq2py import mpq_serialization
 from settings import FORMAT_PREVIEW_DECODE_LIMIT_BYTES, SECRET_MASK_CHAR, SECRET_MASK_GLYPHS
 from themes.spec import TypeStyle
 from tree.codecs.bytes_codec import decode_bytes
-from tree.types import EMPTY_FAMILY, SECRET_FAMILY, WS_FAMILY, JsonType
+from tree.types import EMPTY_FAMILY, SECRET_FAMILY, WS_FAMILY, JsonType, is_binary
 from units import format_bytes
 from units.number_affix import NumberAffix, format_number_affix
 
@@ -170,7 +170,7 @@ def format_with_type(value, json_type: JsonType | None, *, item=None, show_previ
             return _format_number_affix_for_display(value)
         return format_default(value)
 
-    if json_type in (JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP):
+    if is_binary(json_type):
         try:
             if isinstance(value, str):
                 # Estimate decoded size from base64 length (accounting for padding)
