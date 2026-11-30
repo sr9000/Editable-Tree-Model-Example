@@ -30,31 +30,27 @@ RUN apt-get update \
         binutils \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir poetry
+# Pinned uv image: the same uv version CI and the docs use.
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /bin/
 
-# Fixed, in-image venv location (not in-project) so the venv survives even
+# Fixed, in-image environment location (not in-project) so it survives even
 # though /src is a read-only bind mount at run time and is not part of this
 # image at all.
-ENV POETRY_VIRTUALENVS_IN_PROJECT=false \
-    POETRY_VIRTUALENVS_PATH=/opt/venvs \
-    POETRY_NO_INTERACTION=1 \
+ENV UV_PROJECT_ENVIRONMENT=/opt/venvs/app \
+    UV_LINK_MODE=copy \
     PIP_NO_CACHE_DIR=1
 
-# IMPORTANT: this WORKDIR must match the `-w /src` used by build.sh at run
-# time. Poetry derives its virtualenv directory name from a hash of the
-# *path* to the directory containing pyproject.toml, not just its content.
-# Installing here, at /src, with the exact same pyproject.toml/poetry.lock
-# that will later be bind-mounted at /src, guarantees `poetry run` at run
-# time resolves to the exact venv baked into this image instead of trying
-# (and failing, since /src is read-only) to create a new one.
+# Bake the locked runtime + build dependencies into the image. The source
+# tree is not copied: build.sh bind-mounts it read-only only at run time.
 WORKDIR /src
-COPY pyproject.toml poetry.lock ./
-RUN poetry install --with build --no-root
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-default-groups --group build --no-install-project
 
 # The container runs as an arbitrary uid (build.sh passes --user "$(id -u):$(id -g)").
 # Nothing at run time may need to write outside /tmp and /out: HOME=/tmp
-# gives poetry/pip/Qt a writable-by-anyone home (world-writable, sticky bit)
-# for their caches and config.
+# gives Qt a writable-by-anyone home (world-writable, sticky bit).
 ENV HOME=/tmp
 
-ENTRYPOINT ["poetry", "run", "pyinstaller"]
+# Call the baked binary directly: `uv run` would probe/sync the project at
+# container start, which the read-only /src mount cannot support.
+ENTRYPOINT ["/opt/venvs/app/bin/pyinstaller"]
