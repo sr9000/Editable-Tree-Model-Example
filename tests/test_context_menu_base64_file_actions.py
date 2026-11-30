@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from documents.tab import JsonTab
 from settings import BINARY_ATTACH_WARNING_LIMIT_BYTES
+from tree.types import JsonType
 from tree_actions.context_menu import attach_base64_from_file, save_base64_as_file
 
 
@@ -87,3 +88,21 @@ def test_save_base64_as_file_writes_decoded_payload(qtbot, tmp_path, monkeypatch
 
     assert save_base64_as_file(tab.view)
     assert target.read_bytes() == payload
+
+
+def test_save_urlsafe_base64_as_file_writes_decoded_payload(qtbot, tmp_path, monkeypatch):
+    raw = bytes((i * 137 + 29) % 256 for i in range(160))
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii")
+    tab = _make_tab(qtbot, {"blob": encoded})
+    item = tab.model.get_item(tab.view_controller.index_from_path((0,)))
+    assert item.json_type is JsonType.BYTES_URL
+    _select_value_cell(tab, (0,))
+
+    target = tmp_path / "out.bin"
+    monkeypatch.setattr(
+        "tree_actions.context_menu.QFileDialog.getSaveFileName",
+        lambda *_args, **_kwargs: (str(target), ""),
+    )
+
+    assert save_base64_as_file(tab.view)
+    assert target.read_bytes() == raw

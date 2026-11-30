@@ -59,8 +59,8 @@ tab.
 - **Inspecting and editing nested configuration** without losing the
   shape of objects and arrays.
 - **Working with JSON/YAML data that has richer semantics** than plain
-  text: exact rationals, percents, dates, timezones, base64 payloads,
-  colors, currency/unit numbers, and secret-like fields.
+  text: exact rationals, percents, dates, timezones, base64/URL-safe
+  payloads, colors, currency/unit numbers, and secret-like fields.
 - **Schema-guided editing**: attach or auto-discover JSON Schemas,
   see validation issues in a dock, and jump to offending rows.
 - **Large or sensitive fields**: open multiline, binary, and secret
@@ -127,7 +127,8 @@ The app infers and displays a `JsonType` for each value. Common kinds:
 - Secrets: single-line and multiline values are masked in the tree.
 - Dates: date, time, naive datetime, timezone datetime, UTC `Z`
   datetime.
-- Binary: bytes, zlib, gzip, stored as base64-compatible text.
+- Binary: bytes, zlib, gzip and the URL-safe `bytes (url)`,
+  `zlib (url)`, `gzip (url)` variants, stored as base64 text.
 - Colors: `rgb` / `rgba` hex values with swatch previews.
 - Structure: object, array, null, boolean.
 
@@ -189,7 +190,19 @@ and a color dialog.
 
 ### Work with binary/base64 data
 
-1. Select a `bytes`, `zlib`, or `gzip` value.
+Binary values are detected automatically when a payload is at least 100
+decoded bytes and passes two checks: it contains a lowercase letter, an
+uppercase letter, a digit and a base64 symbol, and decoding then
+re-encoding reproduces the same characters (a canonical payload).
+Whitespace-wrapped input (76-column, CRLF, space- or tab-separated, or
+indented) is normalised first, and the standard and URL-safe alphabets
+are both recognised. The minimum is configurable under **File ▸ Edit
+Warning Limits ▸ Base64 inference minimum bytes…** and counts decoded
+payload bytes. Inferred types are recomputed when a file is loaded; pin
+a type explicitly to override detection.
+
+1. Select a `bytes`, `zlib`, `gzip`, `bytes (url)`, `zlib (url)` or
+   `gzip (url)` value.
 2. Right-click the row.
 3. Use **Attach from…** to encode a file into the cell, or **Save
    as…** to decode the cell to disk.

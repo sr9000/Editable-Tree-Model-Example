@@ -27,7 +27,7 @@ from tree.stubs import (
     stub_percent,
     stub_string,
 )
-from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, JsonType, is_binary
+from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, JsonType, is_binary, is_urlsafe, standard_equivalent
 from units.number_affix import AffixKind, NumberAffix, format_number_affix, parse_number_affix
 
 # ---------------------------------------------------------------------------
@@ -574,16 +574,21 @@ def coerce_value_for_type(
 
             if value is None:
                 return (True, "") if strict else (True, encode_bytes(stub_bytes_raw(), json_type))
-            # 1) already a valid encoded string for the requested kind → keep
+            # 1) already a valid encoded string for the requested kind → keep,
+            #    unless a URL-safe target still carries standard-only symbols.
             if isinstance(value, str) and _looks_valid_for(json_type, value):
-                return True, value
-            # 2) re-encode from the known old bytes-like kind (cross-format switch)
-            if isinstance(value, str) and value and is_binary(old_type):
-                try:
-                    raw = decode_bytes(value, old_type)
-                    return True, encode_bytes(raw, json_type)
-                except Exception:
-                    pass
+                if not (is_urlsafe(json_type) and ("+" in value or "/" in value)):
+                    return True, value
+            # 2) re-encode from a known binary source, or from standard base64
+            #    when the target is the URL-safe variant.
+            if isinstance(value, str) and value:
+                source_type = old_type if is_binary(old_type) else standard_equivalent(json_type)
+                if _looks_valid_for(source_type, value):
+                    try:
+                        raw = decode_bytes(value, source_type)
+                        return True, encode_bytes(raw, json_type)
+                    except Exception:
+                        pass
             # 3) raw bytes → encode
             if isinstance(value, (bytes, bytearray, memoryview)):
                 return True, encode_bytes(bytes(value), json_type)
