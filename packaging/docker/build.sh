@@ -17,14 +17,14 @@ REPO="$(cd -- "$SCRIPT_DIR/../.." >/dev/null 2>&1 && pwd)"
 IMAGE=editabletreemodel-build
 BINARY="$REPO/dist/EditableTreeModel"
 
-# The image needs pyproject.toml and poetry.lock, which live at the repo root.
+# The image needs pyproject.toml and uv.lock, which live at the repo root.
 # Using the repo root as the build context would ship the whole source tree to
 # the daemon and make every source edit invalidate the dependency layer. Stage
 # just those two files in a temp dir instead — never inside the repo, so a
 # failed run cannot leave copies of the lockfile lying in the working tree.
 CTX="$(mktemp -d)"
 trap 'rm -rf "$CTX"' EXIT
-cp "$REPO/pyproject.toml" "$REPO/poetry.lock" "$CTX/"
+cp "$REPO/pyproject.toml" "$REPO/uv.lock" "$CTX/"
 
 docker build -t "$IMAGE" -f "$SCRIPT_DIR/Dockerfile" "$CTX"
 

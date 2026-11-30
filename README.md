@@ -19,20 +19,20 @@ is awkward to maintain in a plain text editor.
 ```bash
 git clone <this repo>
 cd Editable-Tree-Model-Example
-poetry install
+uv sync
 ```
 
-Python **3.14** is required. Dependencies are declared in `pyproject.toml` and locked in
-`poetry.lock`; they include PySide6, PyYAML, simplejson, gmpy2, python-dateutil, tzdata, pytest,
-and `jsonschema[format]`. `requirements.txt` is generated from the lock file for packaging use
-(see below) and should not be edited by hand.
+Python **3.14** and uv **0.13.10** are required. Dependencies are declared in `pyproject.toml`
+and locked in `uv.lock`; they include PySide6, PyYAML, simplejson, gmpy2, python-dateutil,
+tzdata, pytest, and `jsonschema[format]`. `requirements.txt` is generated from the lock file
+for packaging use (see below) and should not be edited by hand.
 
 ### Run the app
 
 ```bash
-poetry run python main.py
-poetry run python main.py data.json
-poetry run python main.py data.yaml
+uv run python main.py
+uv run python main.py data.json
+uv run python main.py data.yaml
 ```
 
 You can also drag one or more local `.json`, `.jsonl`, `.ndjson`,
@@ -246,7 +246,7 @@ Overwrite to save your edits over disk, or Cancel.
 make test
 ```
 
-`poetry run pytest` works directly as an alternative. `AGENTS.md` §7 records the
+`uv run pytest` works directly as an alternative. `AGENTS.md` §7 records the
 expected test count; a different count means something is miscollected.
 
 ### Lint and format

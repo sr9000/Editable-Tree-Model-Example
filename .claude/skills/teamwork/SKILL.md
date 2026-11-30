@@ -64,10 +64,12 @@ contract. The rest is the manager's job.
 ## 1. Load the contracts, then a green baseline
 
 ```bash
-poetry install
+uv sync
 . .venv/bin/activate
 timeout 1200 make gate
 ```
+
+CI pins uv **0.13.10**; use the same version locally.
 
 **Run the gate alone.** No concurrent builds, no parallel workers doing heavy
 work, nothing else competing for CPU while `make gate` runs. A gate run

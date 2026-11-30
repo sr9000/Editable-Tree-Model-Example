@@ -11,27 +11,27 @@ UI_PY := \
 ui: $(UI_PY)
 
 ui/mainwindow.py: ui/mainwindow.ui
-	poetry run pyside6-uic $< -o $@
+	uv run --locked pyside6-uic $< -o $@
 
 ui/json_tab_ui.py: ui/json_tab.ui
-	poetry run pyside6-uic $< -o $@
+	uv run --locked pyside6-uic $< -o $@
 
 ui/dialogs/attach_schema_dialog.py: ui/dialogs/attach_schema_dialog.ui
-	poetry run pyside6-uic $< -o $@
+	uv run --locked pyside6-uic $< -o $@
 
 ui/dialogs/qmultiline_dialog.py: ui/dialogs/qmultiline_dialog.ui
-	poetry run pyside6-uic $< -o $@
+	uv run --locked pyside6-uic $< -o $@
 
 ui/dialogs/qhex_dialog.py: ui/dialogs/qhex_dialog.ui
-	poetry run pyside6-uic $< -o $@
+	uv run --locked pyside6-uic $< -o $@
 
 ui/dialogs/secret_prefixes_dialog.py: ui/dialogs/secret_prefixes_dialog.ui
-	poetry run pyside6-uic $< -o $@
+	uv run --locked pyside6-uic $< -o $@
 
 lint: ui
-	poetry run autoflake .
-	poetry run isort .
-	poetry run black .
+	uv run --locked autoflake .
+	uv run --locked isort .
+	uv run --locked black .
 
 # Activate the repo-local git hooks for every fresh clone.
 # Idempotent — safe to run multiple times.
@@ -60,13 +60,14 @@ check-tree-isolation:
 # Full test suite under the offscreen Qt platform, capped at 10 minutes.
 # PYTEST_ARGS lets callers add `-k pattern` or `--lf` without editing the recipe.
 test: ui
-	QT_QPA_PLATFORM=offscreen timeout 600 poetry run pytest -q $(PYTEST_ARGS)
+	QT_QPA_PLATFORM=offscreen timeout 600 uv run --locked pytest -q $(PYTEST_ARGS)
 
 # Full gate: lint -> reflection/isolation checks -> tests.
 # Any failure aborts the chain immediately.
 gate: lint check-no-reflection test
 
-# requirements.txt is GENERATED from poetry.lock — never edit it by hand.
+# requirements.txt is GENERATED from uv.lock — never edit it by hand.
 # Regenerate after any dependency change and commit the result.
 requirements:
-	poetry export --only main --without-hashes -f requirements.txt -o requirements.txt
+	uv export --format requirements.txt --no-hashes \
+		--no-emit-project --no-default-groups --output-file requirements.txt

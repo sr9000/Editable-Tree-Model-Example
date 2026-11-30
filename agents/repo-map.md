@@ -238,13 +238,13 @@ App-level dialog implementations live in `app/dialogs/` (`attach_schema_dlg.py`,
 ## 11) Commands & Gates
 
 ```bash
-make test                    # QT_QPA_PLATFORM=offscreen timeout 600 poetry run pytest -q (see AGENTS.md §7 for the expected count)
+make test                    # QT_QPA_PLATFORM=offscreen timeout 600 uv run --locked pytest -q (see AGENTS.md §7 for the expected count)
 make check-no-reflection     # forbid getattr/hasattr/TYPE_CHECKING outside allowlist
 make check-editors-isolation # forbid app/documents/tree imports in concrete editor widgets
 make check-tree-isolation    # forbid app/documents/editors/delegates/state/validation imports in tree/
-make lint                    # poetry run autoflake + isort + black (in place; line-length 120, UI files skipped)
+make lint                    # uv run --locked autoflake + isort + black (in place; line-length 120, UI files skipped)
 make gate                    # full DoD gate (lint → reflection → editors-isolation → tree-isolation → tests)
-make requirements            # regenerate requirements.txt from poetry.lock (poetry export --only main)
+make requirements            # regenerate requirements.txt from uv.lock (uv export --no-default-groups)
 ```
 
 ## 12) Packaging

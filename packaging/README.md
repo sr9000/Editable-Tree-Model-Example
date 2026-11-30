@@ -6,11 +6,11 @@ into standalone formats via [PyInstaller](https://pyinstaller.org/).
 ## Local build (any OS)
 
 ```bash
-poetry install --with build
-poetry run pyinstaller --noconfirm --clean EditableTreeModel.spec
+uv sync --group build
+uv run --frozen --no-sync pyinstaller --noconfirm --clean EditableTreeModel.spec
 ```
 
-The optional `build` dependency group constrains PyInstaller to `^6.15.0`; `poetry.lock`
+The optional `build` dependency group declares `pyinstaller>=6.15.0,<7`; `uv.lock`
 currently resolves that to 6.22.2. The floor is not arbitrary — 6.10.0 declares
 `requires_python = "<3.14"` and so cannot be installed on this project's Python.
 

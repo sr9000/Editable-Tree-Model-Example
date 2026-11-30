@@ -1,8 +1,8 @@
 # JSON Editor — Pros & Cons
 
-_Last analysis: **2026-09-07** (branch `migrate-to-poetry-py314`). Carries
-forward the 2026-06-01 architecture audit (overall grade **A−**); that review's
-report file has since been removed from `reports/`._
+_Last analysis: **2026-11-30** (uv migration). Carries forward the 2026-06-01
+architecture audit (overall grade **A−**); that review's report file has since
+been removed from `reports/`._
 
 A PySide6 desktop **structured-data editor** (JSON / JSONL / YAML / YAML-multi)
 built on a three-column `Name | Type | Value` tree model, with exact-rational
@@ -131,8 +131,8 @@ editors isolation, and tree isolation) → tests._
 ### Code quality & tooling
 
 - Modern Python 3.14 (`match`/`case`, `StrEnum`, type hints).
-- **Dependencies declared and locked with Poetry** (`pyproject.toml` + committed
-  `poetry.lock`); `requirements.txt` is generated from the lock and CI fails if it
+- **Dependencies declared and locked with uv** (`pyproject.toml` + committed
+  `uv.lock`); `requirements.txt` is generated from the lock and CI fails if it
   drifts.
 - **No `TODO`/`FIXME`/`XXX`/`HACK` markers in production code.**
 - Only one production file exceeds 800 lines.
@@ -195,8 +195,8 @@ Windows and macOS builds, and it works.
 
 ### Tooling gaps (audit grade B)
 
-- `pytest-cov` is declared in the Poetry `test` group, but no coverage snapshot
-  has been committed to `agents/coverage.md`.
+- `pytest-cov` is declared in the uv `test` dependency group, but no coverage
+  snapshot has been committed to `agents/coverage.md`.
 - `make lint`'s `autoflake` step runs bare `autoflake .` with no `--in-place`, so
   it only prints diffs and has never removed an unused import. `make lint` is
   effectively isort + black.

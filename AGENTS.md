@@ -42,13 +42,13 @@ that decision where nobody reviews it. A worker that stops and asks is cheap. A 
 ## 1) First commands (always)
 
 ```bash
-poetry install
+uv sync
 . .venv/bin/activate
 timeout 1200 make gate
 ```
 
-- Poetry-managed; in-project venv at `.venv/`. **Python 3.14 is required.**
-- `poetry run <cmd>` works instead of activating.
+- uv-managed (uv 0.13.10); in-project venv at `.venv/`. **Python 3.14 is required.**
+- `uv run <cmd>` works instead of activating.
 - A green baseline before you change anything is what makes a later red gate meaningful.
 
 ---

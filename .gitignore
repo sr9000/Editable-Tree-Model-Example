@@ -12,7 +12,7 @@ ENV/
 env/
 # For cases where people name folders after the environment
 .env/
-# Poetry/Pipenv lock and environment files
+# Legacy package-manager lock and environment files
 .venv
 pip-log.txt
 pip-delete-this-directory.txt
