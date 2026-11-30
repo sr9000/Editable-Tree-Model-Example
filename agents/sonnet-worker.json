@@ -30,9 +30,9 @@
   },
   "allowed": {
     "commands": [
-      "poetry install",
-      "poetry run <tool>",
-      "QT_QPA_PLATFORM=offscreen poetry run pytest -q <targeted paths>",
+      "uv sync",
+      "uv run <tool>",
+      "QT_QPA_PLATFORM=offscreen uv run pytest -q <targeted paths>",
       "make lint",
       "git diff --stat",
       "git status --short",
@@ -44,7 +44,7 @@
     "Resolving a blocker on your own initiative — that is the manager's decision, always.",
     "git commit, git push, git checkout of another branch, git reset, git rebase.",
     "Installing system packages (sudo apt install ...) or changing the toolchain.",
-    "Editing pyproject.toml, poetry.lock, Makefile, or .githooks/* unless the brief names them literally.",
+    "Editing pyproject.toml, uv.lock, Makefile, or .githooks/* unless the brief names them literally.",
     "Relaxing, allowlisting around, or deleting an isolation check to make your change pass.",
     "Adding a pytest.ini — lint and pytest config lives in pyproject.toml and a pytest.ini would silently override it.",
     "Widening the scope because the fix 'obviously' needs one more file.",
@@ -76,10 +76,10 @@
     "honesty_rule": "Report what the commands actually printed. A report states intent unless it quotes output — the manager will re-verify with --stat and targeted grep."
   },
   "repo_facts_you_need": {
-    "python": "3.14, managed by Poetry; in-project venv at .venv/",
-    "run_tools_via": "poetry run <cmd>, or activate .venv/bin/activate",
+    "python": "3.14, managed by uv; in-project venv at .venv/",
+    "run_tools_via": "uv run <cmd>, or activate .venv/bin/activate",
     "tests": "QT_QPA_PLATFORM=offscreen is required; AGENTS.md §7 states the expected suite size",
-    "targeted_tests": "QT_QPA_PLATFORM=offscreen poetry run pytest -q tests/test_<x>.py",
+    "targeted_tests": "QT_QPA_PLATFORM=offscreen uv run pytest -q tests/test_<x>.py",
     "full_gate": "timeout 1200 make gate — run it only if your brief tells you to; the manager owns the commit either way",
     "lint_caveat": "make lint runs bare `autoflake .` with no --in-place, so it never removes unused imports. It is effectively isort + black. Do not assume imports were cleaned.",
     "config_location": "black / isort / pytest settings are in pyproject.toml, not in flags"

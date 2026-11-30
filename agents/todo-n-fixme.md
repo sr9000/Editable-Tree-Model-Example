@@ -30,9 +30,9 @@ instead of re-deriving it._
   emitted a 22.8MB `.exe` under Wine despite the Qt failure above — its Qt
   hook hit the same failure, logged it only at WARNING level, and silently
   fell back to static hooks.
-- `requirements.txt` is a current, fully-pinned `poetry export` carrying
-  `python_version == "3.14"` markers. This was explicitly checked: it is NOT
-  stale post-Poetry-migration. **Future agents must not "fix" it.**
+- `requirements.txt` is a current, fully-pinned `uv export` (no per-line
+  markers, since `requires-python` is 3.14-only). This was explicitly checked:
+  it is NOT stale post-uv-migration. **Future agents must not "fix" it.**
 - macOS hits a strictly harder version of the same wall: it needs Apple
   tooling, and the spec's `BUNDLE()` step is darwin-only.
 - Windows and macOS builds are now **DONE**, proven working, via
@@ -98,21 +98,12 @@ instead of re-deriving it._
   `to_excel` found no pandas styling or HTML/Excel/LaTeX export usage
   anywhere in the app — the only `to_html`-shaped hit is the unrelated
   `color_to_html` in `tree/codecs/color_codec.py`. jinja2 is not in
-  `poetry.lock` and is not installed in the project venv. PyInstaller emits
+  `uv.lock` and is not installed in the project venv. PyInstaller emits
   the warning only because pandas declares jinja2 as an optional extra for
   `pandas.Styler`; since the app never exercises that path, nothing is
   missing at runtime. **Do not add jinja2 as a dependency, and do not
   re-investigate this warning when it reappears in future build logs.**
   — `.github/workflows/release.yml`
-- [ ] [ci] Master's `.github/workflows/release.yml` still pins
-  `PYTHON_VERSION: "3.12"` and `PYINSTALLER_VERSION: "6.10.0"`. PyInstaller
-  6.10.0 declares `requires_python <3.14` and cannot build this app at all —
-  only this branch (`migrate-to-poetry-py314`) has the 3.14 / 6.22.2 fix, so
-  the Release workflow is broken on master until this branch merges.
-  — `.github/workflows/release.yml`
-- [ ] [ci] The debug prerelease `v0.0.0-ci-debug.1` (from proof run
-  `34117094101`) is a disposable throwaway, not a real product release —
-  delete it once it is no longer needed as evidence.
 
 ## High priority
 
@@ -157,7 +148,7 @@ instead of re-deriving it._
   form breaks or silently exempts the wrong import whenever an edit shifts a
   line. — `.githooks/_check_tree_isolation.sh`
 - [ ] [tooling] Commit a coverage snapshot to `agents/coverage.md`; `pytest-cov`
-  is already declared in the Poetry `test` group.
+  is already declared in the uv `test` dependency group.
 - [ ] [hygiene] Rename the underscore-prefixed helpers re-exported across
   `tree_actions/` (`_resolve_model`, `_to_source_index`, …) — they are a shared
   internal API, not module-private. — `tree_actions/selection.py`

@@ -1,5 +1,7 @@
 # Plan — Migrate to Poetry on Python 3.14
 
+_Historical: superseded by `openspec/changes/migrate-to-uv` (2026-11-30)._
+
 _Branch: `migrate-to-poetry-py314`. Created 2026-09-06._
 
 **Definition of done:** the project builds, lints, tests, and bundles under Poetry
