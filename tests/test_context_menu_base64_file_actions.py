@@ -74,7 +74,7 @@ def test_attach_base64_from_file_warns_and_can_cancel_large_file(qtbot, tmp_path
 
 
 def test_save_base64_as_file_writes_decoded_payload(qtbot, tmp_path, monkeypatch):
-    payload = b"content to save " * 5
+    payload = bytes((i * 137 + 29) % 256 for i in range(160))
     encoded = base64.b64encode(payload).decode("ascii")
     tab = _make_tab(qtbot, {"blob": encoded})
     _select_value_cell(tab, (0,))

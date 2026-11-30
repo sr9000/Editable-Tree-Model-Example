@@ -14,13 +14,7 @@ from tree.types import JsonType
 # always infers to EMPTY_STRING; flipping the shape requires an explicit type
 # column edit). All other JsonType members, including the five remaining pseudo
 # text types, are present in the _demo_data() seed.
-_TYPES_IN_SEED = set(JsonType) - {
-    JsonType.EMPTY_MULTILINE,
-    # URL-safe types join the seed once detection recognises their alphabet.
-    JsonType.BYTES_URL,
-    JsonType.ZLIB_URL,
-    JsonType.GZIP_URL,
-}
+_TYPES_IN_SEED = set(JsonType) - {JsonType.EMPTY_MULTILINE}
 from tree_actions.clipboard import copy_selection
 from tree_actions.paste import paste_from_clipboard
 from tree_actions.structure import (

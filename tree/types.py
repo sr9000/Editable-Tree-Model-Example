@@ -1,4 +1,3 @@
-import base64
 import gzip
 import logging
 import re
@@ -15,7 +14,7 @@ from core.datetime_parsing import parse_datetime_text
 from core.datetime_parsing.nano_time import NanoTime
 from core.raw_numeric import RawNumericValue
 from settings import APPLICATION_ID, BINARY_INFERENCE_MIN_BYTES, INFERENCE_MAX_COLOR_CHARS, NUMBER_AFFIX_MAX_LEN
-from tree.inference_limits import base64_syntax_valid
+from tree.inference_limits import decode_base64_candidate
 from units.number_affix import AffixKind, NumberAffix, parse_number_affix
 
 LOGGER = logging.getLogger(__name__)
@@ -48,27 +47,19 @@ def looks_like_color_rgba(s: str, *, allow_expensive: bool = False) -> bool:
     return bool(_COLOR_RGBA_RE.fullmatch(s))
 
 
-def _looks_like_base64(s: str) -> bool:
-    """Return True iff *s* is a syntactically valid, non-empty base64 string.
+def _binary_payload(s: str) -> tuple[bytes, bool] | None:
+    """Return ``(decoded, urlsafe)`` when *s* is an inferred binary payload.
 
-    Uses ``base64_syntax_valid`` as a cheap pre-check (len mod 4 + alphabet
-    regex) before attempting the expensive ``base64.b64decode``. A configurable
-    minimum length guard avoids false positives on short strings.
-
-    No content heuristics are applied: any string that decodes cleanly under
-    strict base64 rules is treated as ``BYTES``. Callers that need to
-    discriminate against short / human-readable strings (e.g. ``"abcd"``)
-    must pin the type explicitly via the type editor.
+    The candidate must clear the cheap alphabet prefilter, the strict class
+    check, the decoded-byte gate and the canonical round-trip check. Explicit
+    pinning always bypasses this path.
     """
-    if not base64_syntax_valid(s):
-        return False
-    if len(s) < _binary_inference_min_bytes():
-        return False
-    try:
-        base64.b64decode(s, validate=True)
-    except Exception:
-        return False
-    return True
+    return decode_base64_candidate(s, min_bytes=_binary_inference_min_bytes())
+
+
+def _looks_like_base64(s: str) -> bool:
+    """Return True iff *s* qualifies as an inferred binary payload."""
+    return _binary_payload(s) is not None
 
 
 def _contains_non_ascii(s: str) -> bool:
@@ -180,6 +171,24 @@ def parse_json_type(value: Any) -> "JsonType":
             if _is_ws_only(s):
                 return _ws_type_for(s)
 
+            binary = _binary_payload(s)
+            if binary is not None:
+                raw, urlsafe = binary
+
+                try:
+                    zlib.decompress(raw)
+                    return JsonType.ZLIB_URL if urlsafe else JsonType.ZLIB
+                except Exception:
+                    pass
+
+                try:
+                    gzip.decompress(raw)
+                    return JsonType.GZIP_URL if urlsafe else JsonType.GZIP
+                except Exception:
+                    pass
+
+                return JsonType.BYTES_URL if urlsafe else JsonType.BYTES
+
             if _looks_like_multiline_text(s):
                 return JsonType.TEXT if _contains_non_ascii(s) else JsonType.MULTILINE
 
@@ -207,23 +216,6 @@ def parse_json_type(value: Any) -> "JsonType":
             parsed_affix = parse_number_affix(s, max_affix_len=NUMBER_AFFIX_MAX_LEN)
             if parsed_affix is not None:
                 return parse_json_type(parsed_affix)
-
-            if _looks_like_base64(s):
-                raw = base64.b64decode(s, validate=True)
-
-                try:
-                    zlib.decompress(raw)
-                    return JsonType.ZLIB
-                except Exception:
-                    pass
-
-                try:
-                    gzip.decompress(raw)
-                    return JsonType.GZIP
-                except Exception:
-                    pass
-
-                return JsonType.BYTES
 
             return JsonType.UNICODE if _contains_non_ascii(s) else JsonType.STRING
 

@@ -95,13 +95,15 @@ class TestBase64SyntaxValid:
         encoded = base64.b64encode(raw).decode("ascii")
         assert base64_syntax_valid(encoded) is True
 
-    def test_invalid_length_not_mod_4(self):
-        # 5 chars: not divisible by 4
+    def test_core_length_one_mod_four_rejected(self):
+        # A padding-free core of length 1 mod 4 cannot be decoded.
         assert base64_syntax_valid("YWJjx") is False
-        # 3 chars
-        assert base64_syntax_valid("YWJ") is False
-        # 1 char
+        assert base64_syntax_valid("QUJDR") is False
         assert base64_syntax_valid("Y") is False
+
+    def test_unpadded_core_is_valid(self):
+        assert base64_syntax_valid("YWJ") is True
+        assert base64_syntax_valid("YQ") is True
 
     def test_invalid_characters_whitespace(self):
         # Spaces are not valid base64 characters
@@ -140,17 +142,19 @@ class TestBase64InferenceMinimumLength:
         assert _looks_like_base64("bXkgbG92ZWx5IGJ5dGVzIQ==") is False
         assert parse_json_type("bXkgbG92ZWx5IGJ5dGVzIQ==") is JsonType.STRING
 
-    def test_valid_base64_at_default_minimum_length_is_inferred(self):
-        raw = b"x" * 75
+    def test_valid_base64_at_default_minimum_bytes_is_inferred(self):
+        raw = bytes((i * 137 + 29) % 256 for i in range(settings.BINARY_INFERENCE_MIN_BYTES))
         encoded = base64.b64encode(raw).decode("ascii")
-        assert len(encoded) == settings.BINARY_INFERENCE_MIN_BYTES
+        assert len(raw) == settings.BINARY_INFERENCE_MIN_BYTES
         assert _looks_like_base64(encoded) is True
         assert parse_json_type(encoded) is JsonType.BYTES
 
     def test_lowered_minimum_allows_shorter_valid_base64(self):
+        raw = bytes((i * 137 + 29) % 256 for i in range(20))
+        encoded = base64.b64encode(raw).decode("ascii")
         set_binary_inference_min_bytes(20)
-        assert _looks_like_base64("bXkgbG92ZWx5IGJ5dGVzIQ==") is True
-        assert parse_json_type("bXkgbG92ZWx5IGJ5dGVzIQ==") is JsonType.BYTES
+        assert _looks_like_base64(encoded) is True
+        assert parse_json_type(encoded) is JsonType.BYTES
 
 
 class TestFormatPreviewDecodeAllowed:
