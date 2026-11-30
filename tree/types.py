@@ -14,7 +14,7 @@ from PySide6.QtCore import QSettings
 from core.datetime_parsing import parse_datetime_text
 from core.datetime_parsing.nano_time import NanoTime
 from core.raw_numeric import RawNumericValue
-from settings import APPLICATION_ID, BASE64_INFERENCE_MIN_LENGTH_CHARS, INFERENCE_MAX_COLOR_CHARS, NUMBER_AFFIX_MAX_LEN
+from settings import APPLICATION_ID, BINARY_INFERENCE_MIN_BYTES, INFERENCE_MAX_COLOR_CHARS, NUMBER_AFFIX_MAX_LEN
 from tree.inference_limits import base64_syntax_valid
 from units.number_affix import AffixKind, NumberAffix, parse_number_affix
 
@@ -27,13 +27,13 @@ _COLOR_RGB_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _COLOR_RGBA_RE = re.compile(r"^#(?:[0-9a-fA-F]{4}|[0-9a-fA-F]{8})$")
 
 
-def _base64_inference_min_length_chars() -> int:
-    value = QSettings(APPLICATION_ID, "app").value("edit_limits/base64_min_length_chars")
+def _binary_inference_min_bytes() -> int:
+    value = QSettings(APPLICATION_ID, "app").value("edit_limits/binary_min_bytes")
     try:
         number = int(value)
     except (TypeError, ValueError):
-        return BASE64_INFERENCE_MIN_LENGTH_CHARS
-    return number if number > 0 else BASE64_INFERENCE_MIN_LENGTH_CHARS
+        return BINARY_INFERENCE_MIN_BYTES
+    return number if number > 0 else BINARY_INFERENCE_MIN_BYTES
 
 
 def looks_like_color_rgb(s: str, *, allow_expensive: bool = False) -> bool:
@@ -62,7 +62,7 @@ def _looks_like_base64(s: str) -> bool:
     """
     if not base64_syntax_valid(s):
         return False
-    if len(s) < _base64_inference_min_length_chars():
+    if len(s) < _binary_inference_min_bytes():
         return False
     try:
         base64.b64decode(s, validate=True)
