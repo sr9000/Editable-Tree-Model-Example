@@ -1,4 +1,3 @@
-import base64
 import gzip
 import logging
 import re
@@ -14,8 +13,8 @@ from PySide6.QtCore import QSettings
 from core.datetime_parsing import parse_datetime_text
 from core.datetime_parsing.nano_time import NanoTime
 from core.raw_numeric import RawNumericValue
-from settings import APPLICATION_ID, BASE64_INFERENCE_MIN_LENGTH_CHARS, INFERENCE_MAX_COLOR_CHARS, NUMBER_AFFIX_MAX_LEN
-from tree.inference_limits import base64_syntax_valid
+from settings import APPLICATION_ID, BINARY_INFERENCE_MIN_BYTES, INFERENCE_MAX_COLOR_CHARS, NUMBER_AFFIX_MAX_LEN
+from tree.inference_limits import decode_base64_candidate
 from units.number_affix import AffixKind, NumberAffix, parse_number_affix
 
 LOGGER = logging.getLogger(__name__)
@@ -27,13 +26,13 @@ _COLOR_RGB_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _COLOR_RGBA_RE = re.compile(r"^#(?:[0-9a-fA-F]{4}|[0-9a-fA-F]{8})$")
 
 
-def _base64_inference_min_length_chars() -> int:
-    value = QSettings(APPLICATION_ID, "app").value("edit_limits/base64_min_length_chars")
+def _binary_inference_min_bytes() -> int:
+    value = QSettings(APPLICATION_ID, "app").value("edit_limits/binary_min_bytes")
     try:
         number = int(value)
     except (TypeError, ValueError):
-        return BASE64_INFERENCE_MIN_LENGTH_CHARS
-    return number if number > 0 else BASE64_INFERENCE_MIN_LENGTH_CHARS
+        return BINARY_INFERENCE_MIN_BYTES
+    return number if number > 0 else BINARY_INFERENCE_MIN_BYTES
 
 
 def looks_like_color_rgb(s: str, *, allow_expensive: bool = False) -> bool:
@@ -48,27 +47,19 @@ def looks_like_color_rgba(s: str, *, allow_expensive: bool = False) -> bool:
     return bool(_COLOR_RGBA_RE.fullmatch(s))
 
 
-def _looks_like_base64(s: str) -> bool:
-    """Return True iff *s* is a syntactically valid, non-empty base64 string.
+def _binary_payload(s: str) -> tuple[bytes, bool] | None:
+    """Return ``(decoded, urlsafe)`` when *s* is an inferred binary payload.
 
-    Uses ``base64_syntax_valid`` as a cheap pre-check (len mod 4 + alphabet
-    regex) before attempting the expensive ``base64.b64decode``. A configurable
-    minimum length guard avoids false positives on short strings.
-
-    No content heuristics are applied: any string that decodes cleanly under
-    strict base64 rules is treated as ``BYTES``. Callers that need to
-    discriminate against short / human-readable strings (e.g. ``"abcd"``)
-    must pin the type explicitly via the type editor.
+    The candidate must clear the cheap alphabet prefilter, the strict class
+    check, the decoded-byte gate and the canonical round-trip check. Explicit
+    pinning always bypasses this path.
     """
-    if not base64_syntax_valid(s):
-        return False
-    if len(s) < _base64_inference_min_length_chars():
-        return False
-    try:
-        base64.b64decode(s, validate=True)
-    except Exception:
-        return False
-    return True
+    return decode_base64_candidate(s, min_bytes=_binary_inference_min_bytes())
+
+
+def _looks_like_base64(s: str) -> bool:
+    """Return True iff *s* qualifies as an inferred binary payload."""
+    return _binary_payload(s) is not None
 
 
 def _contains_non_ascii(s: str) -> bool:
@@ -180,6 +171,24 @@ def parse_json_type(value: Any) -> "JsonType":
             if _is_ws_only(s):
                 return _ws_type_for(s)
 
+            binary = _binary_payload(s)
+            if binary is not None:
+                raw, urlsafe = binary
+
+                try:
+                    zlib.decompress(raw)
+                    return JsonType.ZLIB_URL if urlsafe else JsonType.ZLIB
+                except Exception:
+                    pass
+
+                try:
+                    gzip.decompress(raw)
+                    return JsonType.GZIP_URL if urlsafe else JsonType.GZIP
+                except Exception:
+                    pass
+
+                return JsonType.BYTES_URL if urlsafe else JsonType.BYTES
+
             if _looks_like_multiline_text(s):
                 return JsonType.TEXT if _contains_non_ascii(s) else JsonType.MULTILINE
 
@@ -207,23 +216,6 @@ def parse_json_type(value: Any) -> "JsonType":
             parsed_affix = parse_number_affix(s, max_affix_len=NUMBER_AFFIX_MAX_LEN)
             if parsed_affix is not None:
                 return parse_json_type(parsed_affix)
-
-            if _looks_like_base64(s):
-                raw = base64.b64decode(s, validate=True)
-
-                try:
-                    zlib.decompress(raw)
-                    return JsonType.ZLIB
-                except Exception:
-                    pass
-
-                try:
-                    gzip.decompress(raw)
-                    return JsonType.GZIP
-                except Exception:
-                    pass
-
-                return JsonType.BYTES
 
             return JsonType.UNICODE if _contains_non_ascii(s) else JsonType.STRING
 
@@ -291,6 +283,9 @@ class JsonType(StrEnum):
     BYTES = "bytes"  # base64
     ZLIB = "zlib"  # base64+zlib
     GZIP = "gzip"  # base64+gzip
+    BYTES_URL = "bytes (url)"  # base64url
+    ZLIB_URL = "zlib (url)"  # base64url+zlib
+    GZIP_URL = "gzip (url)"  # base64url+gzip
 
     # Color (HTML hex format with leading #)
     COLOR_RGB = "rgb"  # #rgb / #rrggbb
@@ -373,6 +368,59 @@ PSEUDO_FAMILY: frozenset[JsonType] = PSEUDO_TEXT_FAMILY | frozenset({JsonType.RA
 # Types the user can pick from the type combobox. Pseudo types are excluded
 # because they are derived purely from content.
 USER_SELECTABLE_TYPES: tuple[JsonType, ...] = tuple(t for t in JsonType if t not in PSEUDO_FAMILY)
+
+# Binary value family: standard and URL-safe base64, each optionally compressed.
+BINARY_FAMILY: frozenset[JsonType] = frozenset(
+    {
+        JsonType.BYTES,
+        JsonType.ZLIB,
+        JsonType.GZIP,
+        JsonType.BYTES_URL,
+        JsonType.ZLIB_URL,
+        JsonType.GZIP_URL,
+    }
+)
+_COMPRESSED_FAMILY: frozenset[JsonType] = frozenset(
+    {JsonType.ZLIB, JsonType.GZIP, JsonType.ZLIB_URL, JsonType.GZIP_URL}
+)
+_URLSAFE_FAMILY: frozenset[JsonType] = frozenset({JsonType.BYTES_URL, JsonType.ZLIB_URL, JsonType.GZIP_URL})
+_STANDARD_EQUIVALENT: dict[JsonType, JsonType] = {
+    JsonType.BYTES_URL: JsonType.BYTES,
+    JsonType.ZLIB_URL: JsonType.ZLIB,
+    JsonType.GZIP_URL: JsonType.GZIP,
+}
+_URLSAFE_EQUIVALENT: dict[JsonType, JsonType] = {
+    JsonType.BYTES: JsonType.BYTES_URL,
+    JsonType.ZLIB: JsonType.ZLIB_URL,
+    JsonType.GZIP: JsonType.GZIP_URL,
+}
+
+
+def is_binary(json_type: JsonType) -> bool:
+    """Return True for any binary value type (standard or URL-safe)."""
+    return json_type in BINARY_FAMILY
+
+
+def is_compressed(json_type: JsonType) -> bool:
+    """Return True for binary types whose payload is zlib/gzip compressed."""
+    return json_type in _COMPRESSED_FAMILY
+
+
+def is_urlsafe(json_type: JsonType) -> bool:
+    """Return True for binary types that use the URL-safe base64 alphabet."""
+    return json_type in _URLSAFE_FAMILY
+
+
+def standard_equivalent(json_type: JsonType) -> JsonType:
+    """Return the standard-alphabet counterpart of a binary type, else itself."""
+    return _STANDARD_EQUIVALENT.get(json_type, json_type)
+
+
+def urlsafe_equivalent(json_type: JsonType) -> JsonType:
+    """Return the URL-safe counterpart of a binary type, else itself."""
+    return _URLSAFE_EQUIVALENT.get(json_type, json_type)
+
+
 SECRET_FAMILY: frozenset[JsonType] = frozenset({JsonType.SECRET_LINE, JsonType.SECRET_TEXT})
 COLOR_FAMILY: frozenset[JsonType] = frozenset({JsonType.COLOR_RGB, JsonType.COLOR_RGBA})
 DATETIME_FAMILY: frozenset[JsonType] = frozenset(

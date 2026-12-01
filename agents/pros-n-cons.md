@@ -51,6 +51,10 @@ editors isolation, and tree isolation) → tests._
 - **Total, conservative detection** — `parse_json_type` falls back to STRING with
   a logged warning; datetime is checked before bytes; type pinning
   (`explicit_type`) keeps base64-like and newline strings as plain STRING.
+  Binary detection is strict (class evidence + canonical round-trip) and gated
+  by decoded payload bytes (`edit_limits/binary_min_bytes`, default `100`),
+  including the six `bytes`/`zlib`/`gzip` standard and `bytes (url)`/
+  `zlib (url)`/`gzip (url)` URL-safe variants.
 - **Exact numeric arithmetic** — `gmpy2.mpq` end-to-end via `QBigIntSpinBox` /
   `QMpqSpinBox`; no float precision loss in storage or display; round-trips
   across all four formats via `mpq2py`.

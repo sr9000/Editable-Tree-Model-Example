@@ -794,3 +794,19 @@ def test_array_to_object_morph_no_children_is_ok():
     item = model.get_item(model.index(0, 0, QModelIndex()))
     assert item.json_type is JsonType.OBJECT
     assert item.child_count() == 0
+
+
+def test_bytes_to_bytes_url_uses_urlsafe_alphabet():
+    raw = b"\xfb\xff" * 40
+    standard = base64.b64encode(raw).decode("ascii")
+    result = _coerce(JsonType.BYTES_URL, standard, old_type=JsonType.BYTES)
+    assert "-" in result and "_" in result
+    assert decode_bytes(result, JsonType.BYTES_URL) == raw
+
+
+def test_bytes_url_to_bytes_uses_standard_alphabet():
+    raw = b"\xfb\xff" * 40
+    urlsafe = base64.urlsafe_b64encode(raw).decode("ascii")
+    result = _coerce(JsonType.BYTES, urlsafe, old_type=JsonType.BYTES_URL)
+    assert "+" in result and "/" in result
+    assert decode_bytes(result, JsonType.BYTES) == raw

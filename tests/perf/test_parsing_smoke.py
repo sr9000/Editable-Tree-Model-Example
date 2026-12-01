@@ -105,12 +105,15 @@ class TestEntrySpecificSmoke:
         assert result is None
 
     def test_looks_like_base64_returns_true_for_valid_base64(self):
-        """_looks_like_base64 should return True for valid base64 (1024 'a' chars)."""
+        """_looks_like_base64 should return True for a strict, canonical payload."""
+        import base64
+
         entry = next(e for e in HOTSPOT_REGISTRY if e.name == "_looks_like_base64")
-        _, text = plain_ascii(1024)
-        result = entry.call(text)
-        # 'a' * 1024 is valid base64 (1024 is multiple of 4, 'a' is valid base64 char)
-        assert result is True
+        raw = bytes((i * 137 + 29) % 256 for i in range(1024))
+        text = base64.b64encode(raw).decode("ascii")
+        assert entry.call(text) is True
+        _, letters = plain_ascii(1024)
+        assert entry.call(letters) is False
 
     def test_looks_like_color_rgb_returns_false_for_long_string(self):
         """looks_like_color_rgb should return False for long strings."""

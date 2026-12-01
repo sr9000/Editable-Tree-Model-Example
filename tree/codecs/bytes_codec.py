@@ -2,28 +2,28 @@ import base64
 import gzip
 import zlib
 
-from tree.types import JsonType
+from tree.inference_limits import canonical_core, decode_core
+from tree.types import JsonType, is_urlsafe
 
 
 def decode_bytes(b64string: str, json_type: JsonType) -> bytes:
-    # Prepare binary data for hex editor
-    raw = base64.b64decode(b64string, validate=True) if b64string else b""
+    """Decode a binary value, normalising whitespace and optional padding."""
+    core = canonical_core(b64string) if b64string else ""
+    raw = decode_core(core, urlsafe=is_urlsafe(json_type)) if core else b""
 
-    match json_type:  # Decompress if needed
-        case JsonType.ZLIB:
-            return zlib.decompress(raw)
-        case JsonType.GZIP:
-            return gzip.decompress(raw)
-        case _:
-            return raw
+    if json_type in (JsonType.ZLIB, JsonType.ZLIB_URL):
+        return zlib.decompress(raw)
+    if json_type in (JsonType.GZIP, JsonType.GZIP_URL):
+        return gzip.decompress(raw)
+    return raw
 
 
 def encode_bytes(edited_data: bytes, json_type: JsonType) -> str:
-    # Compress if needed before encoding
-    match json_type:
-        case JsonType.ZLIB:
-            edited_data = zlib.compress(edited_data)
-        case JsonType.GZIP:
-            edited_data = gzip.compress(edited_data)
+    """Compress when needed and encode with the subtype's alphabet."""
+    if json_type in (JsonType.ZLIB, JsonType.ZLIB_URL):
+        edited_data = zlib.compress(edited_data)
+    elif json_type in (JsonType.GZIP, JsonType.GZIP_URL):
+        edited_data = gzip.compress(edited_data)
 
-    return base64.b64encode(edited_data).decode("ascii")
+    encoder = base64.urlsafe_b64encode if is_urlsafe(json_type) else base64.b64encode
+    return encoder(edited_data).decode("ascii")

@@ -1,3 +1,5 @@
+import base64
+
 from gmpy2 import mpq
 from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtWidgets import QStyleOptionViewItem
@@ -95,3 +97,18 @@ def test_value_delegate_formats_multiline_as_single_line_preview():
     delegate.initStyleOption(option, value_index)
 
     assert option.text == "line1 | line2 | line3"
+
+
+def test_value_delegate_formats_urlsafe_binary_cells_as_size():
+    raw = b"\xfb\xff" * 5
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii")
+    model = JsonTreeModel({"blob": encoded})
+    type_index = model.index(0, 1, QModelIndex())
+    value_index = model.index(0, 2, QModelIndex())
+    assert model.setData(type_index, JsonType.BYTES_URL, Qt.ItemDataRole.EditRole)
+
+    delegate = ValueDelegate()
+    option = QStyleOptionViewItem()
+    delegate.initStyleOption(option, value_index)
+
+    assert option.text.startswith("<10 byte>")

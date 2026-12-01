@@ -16,7 +16,7 @@ import zlib
 import pytest
 
 import settings
-from state.edit_limits import set_base64_inference_min_length_chars
+from state.edit_limits import set_binary_inference_min_bytes
 from tests.perf.harness import classify_rows, measure_call, scaling_rows
 from tests.perf.string_corpus import DEFAULT_SIZES, base64_like, plain_ascii
 
@@ -35,12 +35,12 @@ _collected_rows: list = []
 
 @pytest.fixture(autouse=True)
 def _lower_base64_inference_threshold_for_perf_valid_fixtures():
-    previous = settings.BASE64_INFERENCE_MIN_LENGTH_CHARS
-    set_base64_inference_min_length_chars(20)
+    previous = settings.BINARY_INFERENCE_MIN_BYTES
+    set_binary_inference_min_bytes(20)
     try:
         yield
     finally:
-        set_base64_inference_min_length_chars(previous)
+        set_binary_inference_min_bytes(previous)
 
 
 # ---------------------------------------------------------------------------

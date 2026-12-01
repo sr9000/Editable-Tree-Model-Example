@@ -1,0 +1,256 @@
+{
+  "_meta": {
+    "purpose": "Acceptance corpus for binary inference: strict classes + canonical round-trip, decoded-byte gate.",
+    "default_gate_bytes": 100,
+    "normalisation": "ASCII whitespace is removed before the checks; trailing '=' is optional.",
+    "categories": {
+      "true_positive": "expected binary (standard alphabet)",
+      "true_positive_urlsafe": "expected binary (URL-safe alphabet)",
+      "false_positive": "expected text",
+      "false_negative": "whitespace-wrapped/multiline payloads that must be detected as binary",
+      "intentional_miss": "valid base64 that the strict rule intentionally leaves as text",
+      "gate_below": "payloads below the decoded-byte gate",
+      "ambiguous": "rule classification recorded; semantics may be debatable",
+      "scope_question": "PEM containers, kept as text"
+    },
+    "note": "'current' is computed from the implementation that ships with this change."
+  },
+  "true_positive": {
+    "bytes_100B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGA==",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "strict classes pass, canonical, exactly 100 decoded bytes"
+    },
+    "bytes_120B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPM",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "strict classes pass, canonical, unpadded length"
+    },
+    "bytes_200B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHaY+x1/ocQmSKrNL1Gz1jhavN8BY4XoCmyO8RN1l/ocfqDDJUepzC5QstU3WbveAGKE5w=",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "emphatic standard payload"
+    },
+    "zlib_200B_source": {
+      "value": "eJwByAA3/x2mL7hBylPcZe53AIkSmyStNr9I0VrjbPV+B5AZoiu0PcZP2GHqc/yFDpcgqTK7RM1W32jxegOMFZ4nsDnCS9Rd5m/4gQqTHKUut0DJUttk7Xb/iBGaI6w1vkfQWeJr9H0GjxihKrM8xU7XYOly+4QNlh+oMbpDzFXeZ/B5AosUnSavOMFK01zlbveACZIbpC22P8hR2mPsdf6HEJkiqzS9Rs9Y4WrzfAWOF6ApsjvETdZf6HH6gwyVHqcwuULLVN1m73gBihOc2spjRQ==",
+      "expected": "zlib",
+      "current": "zlib",
+      "why": "standard base64 that inflates to zlib"
+    },
+    "gzip_200B_source": {
+      "value": "H4sIAAAAAAAC/wHIADf/HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHaY+x1/ocQmSKrNL1Gz1jhavN8BY4XoCmyO8RN1l/ocfqDDJUepzC5QstU3WbveAGKE5z9msXfyAAAAA==",
+      "expected": "gzip",
+      "current": "gzip",
+      "why": "standard base64 that inflates to gzip"
+    }
+  },
+  "true_positive_urlsafe": {
+    "bytes_url_120B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk_YYepz_IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb_iBCpMcpS63QMlS22Ttdv-IEZojrDW-R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPM",
+      "expected": "bytes (url)",
+      "current": "bytes (url)",
+      "why": "URL-safe alphabet, strict classes, canonical"
+    },
+    "bytes_url_200B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk_YYepz_IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb_iBCpMcpS63QMlS22Ttdv-IEZojrDW-R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY_yFHaY-x1_ocQmSKrNL1Gz1jhavN8BY4XoCmyO8RN1l_ocfqDDJUepzC5QstU3WbveAGKE5w=",
+      "expected": "bytes (url)",
+      "current": "bytes (url)",
+      "why": "emphatic URL-safe payload"
+    },
+    "zlib_url_200B_source": {
+      "value": "eJwByAA3_x2mL7hBylPcZe53AIkSmyStNr9I0VrjbPV-B5AZoiu0PcZP2GHqc_yFDpcgqTK7RM1W32jxegOMFZ4nsDnCS9Rd5m_4gQqTHKUut0DJUttk7Xb_iBGaI6w1vkfQWeJr9H0GjxihKrM8xU7XYOly-4QNlh-oMbpDzFXeZ_B5AosUnSavOMFK01zlbveACZIbpC22P8hR2mPsdf6HEJkiqzS9Rs9Y4WrzfAWOF6ApsjvETdZf6HH6gwyVHqcwuULLVN1m73gBihOc2spjRQ==",
+      "expected": "zlib (url)",
+      "current": "zlib (url)",
+      "why": "URL-safe payload that inflates to zlib"
+    },
+    "gzip_url_200B_source": {
+      "value": "H4sIAAAAAAAC_wHIADf_HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk_YYepz_IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb_iBCpMcpS63QMlS22Ttdv-IEZojrDW-R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY_yFHaY-x1_ocQmSKrNL1Gz1jhavN8BY4XoCmyO8RN1l_ocfqDDJUepzC5QstU3WbveAGKE5z9msXfyAAAAA==",
+      "expected": "gzip (url)",
+      "current": "gzip (url)",
+      "why": "URL-safe payload that inflates to gzip"
+    }
+  },
+  "false_positive": {
+    "latin_camel_140": {
+      "value": "InternationalizationAndLocalizationInternationalizationAndLocalizationInternationalizationAndLocalizationInternationalizationAndLocalization",
+      "expected": "string",
+      "current": "string",
+      "why": "letters only; strict check fails"
+    },
+    "latin_name_140": {
+      "value": "AlexanderHamiltonAlexanderHamiltonAlexanderHamiltonAlexanderHamiltonAlexanderHamiltonAlexanderHamiltonAlexanderHamiltonAlexanderHamilton",
+      "expected": "string",
+      "current": "string",
+      "why": "repeated Latin name; strict check fails"
+    },
+    "hex_sha512_180": {
+      "value": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcd",
+      "expected": "string",
+      "current": "string",
+      "why": "lowercase hex digest; no uppercase or symbol"
+    },
+    "uuid_dashless_192": {
+      "value": "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+      "expected": "string",
+      "current": "string",
+      "why": "dashless UUID shape; no uppercase or symbol"
+    },
+    "digits_only_200": {
+      "value": "12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890",
+      "expected": "string",
+      "current": "string",
+      "why": "decimal token; no letters or symbol"
+    },
+    "base32_240": {
+      "value": "DWTC7OCBZJJ5YZPOO4AISEU3ESWTNP2I2FNOG3HVPYDZAGNCFO2D3RSP3BQ6U474QUHJOIFJGK5UJTKW35UPC6QDRQKZ4J5QHHBEXVC54ZX7RAIKSMOKKLVXIDEVFW3E5V3P7CARTIR2YNN6I7IFTYTL6R6QNDYYUEVLGPGFJ3LWB2LS7OCA3FQ7VAY3UQ6MKXPGP4DZAKFRJHJGV44MCSWTLTSW554ABGJBXJBNWY74QUO2",
+      "expected": "string",
+      "current": "string",
+      "why": "Base32 alphabet; no lowercase"
+    },
+    "sentence_137": {
+      "value": "Once Qt is installed, you can use Qt Maintenance Tool under the Qt directory to update or add components.",
+      "expected": "string",
+      "current": "string",
+      "why": "spaces are not in the alphabet"
+    },
+    "file_path_75": {
+      "value": "/usr/share/doc/qt6/examples/widgets/tools/settingseditor/settingseditor.cpp",
+      "expected": "string",
+      "current": "string",
+      "why": "path punctuation rejects the alphabet"
+    },
+    "url_83": {
+      "value": "https://doc.qt.io/qt-6/qtwidgets-tutorials-notepad-example.html?source=docs&lang=en",
+      "expected": "string",
+      "current": "string",
+      "why": "URL punctuation rejects the alphabet"
+    },
+    "snake_case_120": {
+      "value": "long_snake_case_identifier_long_snake_case_identifier_long_snake_case_identifier_long_snake_case_identifier_long_snake_c",
+      "expected": "string",
+      "current": "string",
+      "why": "underscores reject standard syntax"
+    },
+    "kebab_case_120": {
+      "value": "long-kebab-case-identifier-long-kebab-case-identifier-long-kebab-case-identifier-long-kebab-case-identifier-long-kebab-c",
+      "expected": "string",
+      "current": "string",
+      "why": "hyphens reject standard syntax"
+    },
+    "code_multiline": {
+      "value": "def hello(name):\n    print(name)\n\nhello('world')\n",
+      "expected": "multiline",
+      "current": "multiline",
+      "why": "newlines route to multiline text"
+    }
+  },
+  "false_negative": {
+    "wrapped_lf_76col": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wV\nniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2W\nH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHa",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "LF-wrapped payload is normalised before the checks"
+    },
+    "wrapped_crlf_76col": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wV\r\nniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2W\r\nH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHa",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "CRLF-wrapped payload"
+    },
+    "wrapped_space_76col": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wV niewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2W H6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHa",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "space-separated groups"
+    },
+    "wrapped_tab_80col": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniew\tOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPM\tVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHa",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "tab-separated groups"
+    },
+    "indented_lines_4sp": {
+      "value": "    HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6\n    A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg\n    6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHa",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "indented lines"
+    },
+    "trailing_newline": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhukLbY/yFHa\n",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "trailing newline is ignored"
+    },
+    "wrapped_zlib_76col": {
+      "value": "eJwByAA3/x2mL7hBylPcZe53AIkSmyStNr9I0VrjbPV+B5AZoiu0PcZP2GHqc/yFDpcgqTK7RM1W\n32jxegOMFZ4nsDnCS9Rd5m/4gQqTHKUut0DJUttk7Xb/iBGaI6w1vkfQWeJr9H0GjxihKrM8xU7X\nYOly+4QNlh+oMbpDzFXeZ/B5AosUnSavOMFK01zlbveACZIbpC22P8hR2mPsdf6HEJkiqzS9Rs9Y\n4WrzfAWOF6ApsjvETdZf6HH6gwyVHqcwuULLVN1m73gBihOc2spjRQ==",
+      "expected": "zlib",
+      "current": "zlib",
+      "why": "wrapped compressed payload"
+    }
+  },
+  "intentional_miss": {
+    "hello20_symbol_free": {
+      "value": "aGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8gaGVsbG8g",
+      "expected": "string",
+      "current": "string",
+      "why": "canonical but has no +, / or =; strict check intentionally fails"
+    },
+    "x75_symbol_free": {
+      "value": "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4",
+      "expected": "string",
+      "current": "string",
+      "why": "canonical with a digit but no symbol; strict check intentionally fails"
+    },
+    "a75_letter_only": {
+      "value": "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh",
+      "expected": "string",
+      "current": "string",
+      "why": "canonical letters only; strict check intentionally fails"
+    },
+    "zero_buffer": {
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expected": "string",
+      "current": "string",
+      "why": "canonical but uppercase only and no digit; strict check intentionally fails"
+    }
+  },
+  "gate_below": {
+    "bytes_99B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaP",
+      "expected": "string",
+      "current": "string",
+      "why": "one decoded byte below the 100-byte gate"
+    },
+    "bytes_50B": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVY=",
+      "expected": "string",
+      "current": "string",
+      "why": "well below the gate"
+    },
+    "b64_hello_world_16": {
+      "value": "aGVsbG8gd29ybGQ=",
+      "expected": "string",
+      "current": "string",
+      "why": "valid base64, 11 decoded bytes"
+    }
+  },
+  "ambiguous": {
+    "api_key_like_120": {
+      "value": "HaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtEzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0fQaPGKEqszzFTtdg6XL7hA2WH6gxukPM",
+      "expected": "bytes",
+      "current": "bytes",
+      "why": "strict rule classifies it as binary; it may be an API key rather than a payload"
+    }
+  },
+  "scope_question": {
+    "pem_certificate": {
+      "value": "-----BEGIN CERTIFICATE-----\nHaYvuEHKU9xl7ncAiRKbJK02v0jRWuNs9X4HkBmiK7Q9xk/YYepz/IUOlyCpMrtE\nzVbfaPF6A4wVniewOcJL1F3mb/iBCpMcpS63QMlS22Ttdv+IEZojrDW+R9BZ4mv0\nfQaPGKEqszzFTtdg6XL7hA2WH6gxukPMVd5n8HkCixSdJq84wUrTXOVu94AJkhuk\nLbY/yFHaY+x1/ocQmSKrNL1Gz1jhavN8BY4XoCmyO8RN1l/ocfqDDJUepzC5QstU\n3WbveAGKE5w=\n-----END CERTIFICATE-----\n",
+      "expected": "multiline",
+      "current": "multiline",
+      "why": "PEM margins are outside the alphabet"
+    }
+  }
+}

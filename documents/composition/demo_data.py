@@ -9,6 +9,9 @@ import gmpy2
 
 from core.raw_numeric import RawNumericValue
 
+# Deterministic incompressible payload for the URL-safe binary demo values.
+_URL_SAFE_RAW = bytes((i * 137 + 29) % 256 for i in range(200))
+
 
 def build_demo_data() -> dict[str, Any]:
     """Default sample document used when ``JsonTab`` is constructed without data."""
@@ -30,9 +33,9 @@ def build_demo_data() -> dict[str, Any]:
         "utf8-text": "Line 1\nLine 2\n\u03a9",
         "password": "plainsecret",
         "private_key": "-----BEGIN KEY-----\nabc\n-----END KEY-----",
-        "bytes": base64.b64encode(b"hello " * 20).decode(),
-        "zlib": base64.b64encode(zlib.compress(bytes(range(256)))).decode(),
-        "gzip": base64.b64encode(gzip.compress(bytes(range(256)))).decode(),
+        "bytes": base64.b64encode(_URL_SAFE_RAW).decode(),
+        "zlib": base64.b64encode(zlib.compress(_URL_SAFE_RAW)).decode(),
+        "gzip": base64.b64encode(gzip.compress(_URL_SAFE_RAW)).decode(),
         "date": "2024-06-01",
         "time": "12:34",
         "datetime": "2024-06-01 12:34:56",
@@ -50,4 +53,8 @@ def build_demo_data() -> dict[str, Any]:
         "ws unicode": " \u00a0 ",
         "ws multiline": "  \n  ",
         "ws text": " \u00a0\n ",
+        # URL-safe binary variants (base64url alphabet).
+        "bytes (url)": base64.urlsafe_b64encode(_URL_SAFE_RAW).decode(),
+        "zlib (url)": base64.urlsafe_b64encode(zlib.compress(_URL_SAFE_RAW)).decode(),
+        "gzip (url)": base64.urlsafe_b64encode(gzip.compress(_URL_SAFE_RAW)).decode(),
     }

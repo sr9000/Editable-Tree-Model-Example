@@ -45,3 +45,20 @@ def test_breadcrumb_size_hints_for_container_and_binary(qtbot):
     blob_name_index = tab.model.index(1, 0, QModelIndex())
     tab.view.setCurrentIndex(tab.view_controller.source_to_view(blob_name_index))
     assert captured[-1] == "$.blob  (bytes, 128 byte)"
+
+
+def test_breadcrumb_size_hint_for_urlsafe_binary(qtbot):
+    captured: list[str] = []
+    raw = bytes((i * 137 + 29) % 256 for i in range(128))
+    blob = base64.urlsafe_b64encode(raw).decode("ascii")
+
+    tab = JsonTab(
+        lambda *_: None,
+        data={"blob": blob},
+        permanent_message_callback=captured.append,
+    )
+    qtbot.addWidget(tab)
+
+    blob_index = tab.model.index(0, 0, QModelIndex())
+    tab.view.setCurrentIndex(tab.view_controller.source_to_view(blob_index))
+    assert captured[-1] == "$.blob  (bytes (url), 128 byte)"
