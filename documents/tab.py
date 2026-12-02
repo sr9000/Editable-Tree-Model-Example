@@ -116,6 +116,12 @@ class JsonTab(QWidget, JsonTabWidgetMarker):
         return self._validation
 
     @property
+    def navigation(self) -> JsonTabNavigationController:
+        """Keyboard/history navigation controller for this tab."""
+        assert self._navigation is not None, "navigation accessed before bootstrap"
+        return self._navigation
+
+    @property
     def undo_stack(self):
         return self._editing.history.undo_stack
 

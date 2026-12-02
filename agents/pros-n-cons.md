@@ -96,8 +96,17 @@ editors isolation, and tree isolation) → tests._
   becomes sibling-after. Expansion survives moves and undo/redo.
 - **Multi-action paste** — `Ctrl+V`, `Ctrl+Shift+V` (insert-after-zip),
   `Ctrl+Alt+V` (replace-zip).
-- **Keyboard multimove** — `Alt+Up/Down` with parent-boundary bubble-out;
+- **Keyboard multimove** — `Ctrl+Shift+Up/Down` with parent-boundary bubble-out;
   `Ctrl+Alt+Up/Down` promote-out.
+- **Large-tree navigation** — `Ctrl+Up/Down` sibling walk, `Alt+Up/Down` parent
+  and child pickers, `Alt+Left/Right` history, `Ctrl+Shift+Home/End` first/last
+  sibling, `Ctrl+Shift+PgUp/PgDn` ten-row jumps, a clickable breadcrumb and a
+  bounded parent-level strip. Structural jumps pause while the filter is active.
+- **Keyboard type access** — `t` opens the eight basic types; `Shift+T` opens the
+  full selector, including specialized text, datetime, binary and RGB families.
+- **Smart insert** — `Ctrl+I` inserts after a scalar or at a container front;
+  `Alt+I` inserts after a scalar or at a container end. Explicit `Ctrl+Shift+I`
+  and `Alt+Shift+I` always target siblings; `Ctrl+Alt+I` is unbound.
 - **Smart kind-switch coercion** — bool→str lowercase, datetime→`"now"` fallback,
   int↔datetime, lossless cross-format bytes re-encode, ARRAY↔OBJECT child
   preservation.

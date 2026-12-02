@@ -3,98 +3,94 @@
 ################################################################################
 ## Form generated from reading UI file 'mainwindow.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.1
+## Created by: Qt User Interface Compiler version 6.11.2
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
 
-from PySide6.QtCore import (
-    QCoreApplication,
-    QDate,
-    QDateTime,
-    QLocale,
-    QMetaObject,
-    QObject,
-    QPoint,
-    QRect,
-    QSize,
-    Qt,
-    QTime,
-    QUrl,
-)
-from PySide6.QtGui import (
-    QAction,
-    QBrush,
-    QColor,
-    QConicalGradient,
-    QCursor,
-    QFont,
-    QFontDatabase,
-    QGradient,
-    QIcon,
-    QImage,
-    QKeySequence,
-    QLinearGradient,
-    QPainter,
-    QPalette,
-    QPixmap,
-    QRadialGradient,
-    QTransform,
-)
-from PySide6.QtWidgets import (
-    QApplication,
-    QMainWindow,
-    QMenu,
-    QMenuBar,
-    QSizePolicy,
-    QStatusBar,
-    QTabWidget,
-    QVBoxLayout,
-    QWidget,
-)
-
+from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
+    QMetaObject, QObject, QPoint, QRect,
+    QSize, QTime, QUrl, Qt)
+from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
+    QCursor, QFont, QFontDatabase, QGradient,
+    QIcon, QImage, QKeySequence, QLinearGradient,
+    QPainter, QPalette, QPixmap, QRadialGradient,
+    QTransform)
+from PySide6.QtWidgets import (QApplication, QMainWindow, QMenu, QMenuBar,
+    QSizePolicy, QStatusBar, QTabWidget, QVBoxLayout,
+    QWidget)
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         if not MainWindow.objectName():
-            MainWindow.setObjectName("MainWindow")
+            MainWindow.setObjectName(u"MainWindow")
         MainWindow.resize(573, 468)
         self.appExitAction = QAction(MainWindow)
-        self.appExitAction.setObjectName("appExitAction")
+        self.appExitAction.setObjectName(u"appExitAction")
         self.rowInsertAction = QAction(MainWindow)
-        self.rowInsertAction.setObjectName("rowInsertAction")
+        self.rowInsertAction.setObjectName(u"rowInsertAction")
         self.rowRemoveAction = QAction(MainWindow)
-        self.rowRemoveAction.setObjectName("rowRemoveAction")
+        self.rowRemoveAction.setObjectName(u"rowRemoveAction")
         self.fileCreateNewAction = QAction(MainWindow)
-        self.fileCreateNewAction.setObjectName("fileCreateNewAction")
+        self.fileCreateNewAction.setObjectName(u"fileCreateNewAction")
         self.fileOpenAction = QAction(MainWindow)
-        self.fileOpenAction.setObjectName("fileOpenAction")
+        self.fileOpenAction.setObjectName(u"fileOpenAction")
         self.fileSaveAction = QAction(MainWindow)
-        self.fileSaveAction.setObjectName("fileSaveAction")
+        self.fileSaveAction.setObjectName(u"fileSaveAction")
         self.fileSaveAsAction = QAction(MainWindow)
-        self.fileSaveAsAction.setObjectName("fileSaveAsAction")
+        self.fileSaveAsAction.setObjectName(u"fileSaveAsAction")
+        self.rowInsertBeforeAction = QAction(MainWindow)
+        self.rowInsertBeforeAction.setObjectName(u"rowInsertBeforeAction")
         self.rowInsertAfterAction = QAction(MainWindow)
-        self.rowInsertAfterAction.setObjectName("rowInsertAfterAction")
+        self.rowInsertAfterAction.setObjectName(u"rowInsertAfterAction")
+        self.rowMoveUpAction = QAction(MainWindow)
+        self.rowMoveUpAction.setObjectName(u"rowMoveUpAction")
+        self.rowMoveDownAction = QAction(MainWindow)
+        self.rowMoveDownAction.setObjectName(u"rowMoveDownAction")
+        self.rowMoveOutUpAction = QAction(MainWindow)
+        self.rowMoveOutUpAction.setObjectName(u"rowMoveOutUpAction")
+        self.rowMoveOutDownAction = QAction(MainWindow)
+        self.rowMoveOutDownAction.setObjectName(u"rowMoveOutDownAction")
+        self.navigationGoToParentAction = QAction(MainWindow)
+        self.navigationGoToParentAction.setObjectName(u"navigationGoToParentAction")
+        self.navigationPreviousSiblingAction = QAction(MainWindow)
+        self.navigationPreviousSiblingAction.setObjectName(u"navigationPreviousSiblingAction")
+        self.navigationNextSiblingAction = QAction(MainWindow)
+        self.navigationNextSiblingAction.setObjectName(u"navigationNextSiblingAction")
+        self.navigationFirstSiblingAction = QAction(MainWindow)
+        self.navigationFirstSiblingAction.setObjectName(u"navigationFirstSiblingAction")
+        self.navigationLastSiblingAction = QAction(MainWindow)
+        self.navigationLastSiblingAction.setObjectName(u"navigationLastSiblingAction")
+        self.navigationGoToChildAction = QAction(MainWindow)
+        self.navigationGoToChildAction.setObjectName(u"navigationGoToChildAction")
+        self.navigationUpTenRowsAction = QAction(MainWindow)
+        self.navigationUpTenRowsAction.setObjectName(u"navigationUpTenRowsAction")
+        self.navigationDownTenRowsAction = QAction(MainWindow)
+        self.navigationDownTenRowsAction.setObjectName(u"navigationDownTenRowsAction")
+        self.navigationBackAction = QAction(MainWindow)
+        self.navigationBackAction.setObjectName(u"navigationBackAction")
+        self.navigationForwardAction = QAction(MainWindow)
+        self.navigationForwardAction.setObjectName(u"navigationForwardAction")
         self.viewExpandAllAction = QAction(MainWindow)
-        self.viewExpandAllAction.setObjectName("viewExpandAllAction")
+        self.viewExpandAllAction.setObjectName(u"viewExpandAllAction")
         self.viewCollapseAllAction = QAction(MainWindow)
-        self.viewCollapseAllAction.setObjectName("viewCollapseAllAction")
+        self.viewCollapseAllAction.setObjectName(u"viewCollapseAllAction")
         self.viewZoomInAction = QAction(MainWindow)
-        self.viewZoomInAction.setObjectName("viewZoomInAction")
+        self.viewZoomInAction.setObjectName(u"viewZoomInAction")
         self.viewZoomOutAction = QAction(MainWindow)
-        self.viewZoomOutAction.setObjectName("viewZoomOutAction")
+        self.viewZoomOutAction.setObjectName(u"viewZoomOutAction")
         self.viewResetZoomAction = QAction(MainWindow)
-        self.viewResetZoomAction.setObjectName("viewResetZoomAction")
+        self.viewResetZoomAction.setObjectName(u"viewResetZoomAction")
         self.fileCopyPathAction = QAction(MainWindow)
-        self.fileCopyPathAction.setObjectName("fileCopyPathAction")
+        self.fileCopyPathAction.setObjectName(u"fileCopyPathAction")
         self.centralWidget = QWidget(MainWindow)
-        self.centralWidget.setObjectName("centralWidget")
+        self.centralWidget.setObjectName(u"centralWidget")
         self.vboxLayout = QVBoxLayout(self.centralWidget)
         self.vboxLayout.setSpacing(0)
         self.vboxLayout.setContentsMargins(0, 0, 0, 0)
-        self.vboxLayout.setObjectName("vboxLayout")
+        self.vboxLayout.setObjectName(u"vboxLayout")
         self.tabWidget = QTabWidget(self.centralWidget)
-        self.tabWidget.setObjectName("tabWidget")
+        self.tabWidget.setObjectName(u"tabWidget")
         self.tabWidget.setDocumentMode(True)
         self.tabWidget.setTabsClosable(True)
         self.tabWidget.setMovable(True)
@@ -103,21 +99,24 @@ class Ui_MainWindow(object):
 
         MainWindow.setCentralWidget(self.centralWidget)
         self.menuBar = QMenuBar(MainWindow)
-        self.menuBar.setObjectName("menuBar")
+        self.menuBar.setObjectName(u"menuBar")
         self.menuBar.setGeometry(QRect(0, 0, 573, 33))
         self.fileMenu = QMenu(self.menuBar)
-        self.fileMenu.setObjectName("fileMenu")
+        self.fileMenu.setObjectName(u"fileMenu")
         self.actionsMenu = QMenu(self.menuBar)
-        self.actionsMenu.setObjectName("actionsMenu")
+        self.actionsMenu.setObjectName(u"actionsMenu")
+        self.navigationMenu = QMenu(self.menuBar)
+        self.navigationMenu.setObjectName(u"navigationMenu")
         self.viewMenu = QMenu(self.menuBar)
-        self.viewMenu.setObjectName("viewMenu")
+        self.viewMenu.setObjectName(u"viewMenu")
         MainWindow.setMenuBar(self.menuBar)
         self.statusBar = QStatusBar(MainWindow)
-        self.statusBar.setObjectName("statusBar")
+        self.statusBar.setObjectName(u"statusBar")
         MainWindow.setStatusBar(self.statusBar)
 
         self.menuBar.addAction(self.fileMenu.menuAction())
         self.menuBar.addAction(self.actionsMenu.menuAction())
+        self.menuBar.addAction(self.navigationMenu.menuAction())
         self.menuBar.addAction(self.viewMenu.menuAction())
         self.fileMenu.addAction(self.fileCreateNewAction)
         self.fileMenu.addAction(self.fileOpenAction)
@@ -129,9 +128,27 @@ class Ui_MainWindow(object):
         self.fileMenu.addSeparator()
         self.fileMenu.addAction(self.appExitAction)
         self.actionsMenu.addAction(self.rowInsertAction)
+        self.actionsMenu.addAction(self.rowInsertBeforeAction)
         self.actionsMenu.addAction(self.rowInsertAfterAction)
         self.actionsMenu.addSeparator()
         self.actionsMenu.addAction(self.rowRemoveAction)
+        self.actionsMenu.addSeparator()
+        self.actionsMenu.addAction(self.rowMoveUpAction)
+        self.actionsMenu.addAction(self.rowMoveDownAction)
+        self.actionsMenu.addAction(self.rowMoveOutUpAction)
+        self.actionsMenu.addAction(self.rowMoveOutDownAction)
+        self.navigationMenu.addAction(self.navigationGoToParentAction)
+        self.navigationMenu.addAction(self.navigationPreviousSiblingAction)
+        self.navigationMenu.addAction(self.navigationNextSiblingAction)
+        self.navigationMenu.addAction(self.navigationFirstSiblingAction)
+        self.navigationMenu.addAction(self.navigationLastSiblingAction)
+        self.navigationMenu.addAction(self.navigationGoToChildAction)
+        self.navigationMenu.addSeparator()
+        self.navigationMenu.addAction(self.navigationUpTenRowsAction)
+        self.navigationMenu.addAction(self.navigationDownTenRowsAction)
+        self.navigationMenu.addSeparator()
+        self.navigationMenu.addAction(self.navigationBackAction)
+        self.navigationMenu.addAction(self.navigationForwardAction)
         self.viewMenu.addAction(self.viewExpandAllAction)
         self.viewMenu.addAction(self.viewCollapseAllAction)
         self.viewMenu.addSeparator()
@@ -143,69 +160,86 @@ class Ui_MainWindow(object):
 
         self.tabWidget.setCurrentIndex(-1)
 
-        QMetaObject.connectSlotsByName(MainWindow)
 
+        QMetaObject.connectSlotsByName(MainWindow)
     # setupUi
 
     def retranslateUi(self, MainWindow):
-        MainWindow.setWindowTitle(QCoreApplication.translate("MainWindow", "Editable Tree Model", None))
-        self.appExitAction.setText(QCoreApplication.translate("MainWindow", "&Exit", None))
-        # if QT_CONFIG(shortcut)
-        self.appExitAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+Q", None))
-        # endif // QT_CONFIG(shortcut)
-        self.rowInsertAction.setText(QCoreApplication.translate("MainWindow", "&Insert Row", None))
-        # if QT_CONFIG(shortcut)
-        self.rowInsertAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+I", None))
-        # endif // QT_CONFIG(shortcut)
-        self.rowRemoveAction.setText(QCoreApplication.translate("MainWindow", "&Remove Row", None))
-        # if QT_CONFIG(shortcut)
-        self.rowRemoveAction.setShortcut(QCoreApplication.translate("MainWindow", "Del", None))
-        # endif // QT_CONFIG(shortcut)
-        self.fileCreateNewAction.setText(QCoreApplication.translate("MainWindow", "Create &New", None))
-        # if QT_CONFIG(shortcut)
-        self.fileCreateNewAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+N", None))
-        # endif // QT_CONFIG(shortcut)
-        self.fileOpenAction.setText(QCoreApplication.translate("MainWindow", "&Open File", None))
-        # if QT_CONFIG(shortcut)
-        self.fileOpenAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+O", None))
-        # endif // QT_CONFIG(shortcut)
-        self.fileSaveAction.setText(QCoreApplication.translate("MainWindow", "&Save File", None))
-        # if QT_CONFIG(shortcut)
-        self.fileSaveAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+S", None))
-        # endif // QT_CONFIG(shortcut)
-        self.fileSaveAsAction.setText(QCoreApplication.translate("MainWindow", "Save File &as ...", None))
-        # if QT_CONFIG(shortcut)
-        self.fileSaveAsAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+Shift+S", None))
-        # endif // QT_CONFIG(shortcut)
-        self.rowInsertAfterAction.setText(QCoreApplication.translate("MainWindow", "Insert Row &after", None))
-        # if QT_CONFIG(shortcut)
-        self.rowInsertAfterAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+Shift+I", None))
-        # endif // QT_CONFIG(shortcut)
-        self.viewExpandAllAction.setText(QCoreApplication.translate("MainWindow", "Expand All", None))
-        self.viewCollapseAllAction.setText(QCoreApplication.translate("MainWindow", "Collapse All", None))
-        self.viewZoomInAction.setText(QCoreApplication.translate("MainWindow", "Zoom In", None))
-        # if QT_CONFIG(shortcut)
-        self.viewZoomInAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl++", None))
-        # endif // QT_CONFIG(shortcut)
-        self.viewZoomOutAction.setText(QCoreApplication.translate("MainWindow", "Zoom Out", None))
-        # if QT_CONFIG(shortcut)
-        self.viewZoomOutAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+-", None))
-        # endif // QT_CONFIG(shortcut)
-        self.viewResetZoomAction.setText(QCoreApplication.translate("MainWindow", "Reset Zoom", None))
-        # if QT_CONFIG(shortcut)
-        self.viewResetZoomAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+0", None))
-        # endif // QT_CONFIG(shortcut)
-        self.fileCopyPathAction.setText(QCoreApplication.translate("MainWindow", "Copy Full File &Path", None))
-        # if QT_CONFIG(tooltip)
-        self.fileCopyPathAction.setToolTip(
-            QCoreApplication.translate("MainWindow", "Copy absolute path of the current document", None)
-        )
-        # endif // QT_CONFIG(tooltip)
-        # if QT_CONFIG(shortcut)
-        self.fileCopyPathAction.setShortcut(QCoreApplication.translate("MainWindow", "Ctrl+Alt+C", None))
-        # endif // QT_CONFIG(shortcut)
-        self.fileMenu.setTitle(QCoreApplication.translate("MainWindow", "&File", None))
-        self.actionsMenu.setTitle(QCoreApplication.translate("MainWindow", "&Actions", None))
-        self.viewMenu.setTitle(QCoreApplication.translate("MainWindow", "&View", None))
-
+        MainWindow.setWindowTitle(QCoreApplication.translate("MainWindow", u"Editable Tree Model", None))
+        self.appExitAction.setText(QCoreApplication.translate("MainWindow", u"&Exit", None))
+#if QT_CONFIG(shortcut)
+        self.appExitAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+Q", None))
+#endif // QT_CONFIG(shortcut)
+        self.rowInsertAction.setText(QCoreApplication.translate("MainWindow", u"Insert (&smart)	Ctrl+I", None))
+#if QT_CONFIG(shortcut)
+        self.rowInsertAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+I", None))
+#endif // QT_CONFIG(shortcut)
+        self.rowRemoveAction.setText(QCoreApplication.translate("MainWindow", u"&Remove Row", None))
+#if QT_CONFIG(shortcut)
+        self.rowRemoveAction.setShortcut(QCoreApplication.translate("MainWindow", u"Del", None))
+#endif // QT_CONFIG(shortcut)
+        self.fileCreateNewAction.setText(QCoreApplication.translate("MainWindow", u"Create &New", None))
+#if QT_CONFIG(shortcut)
+        self.fileCreateNewAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+N", None))
+#endif // QT_CONFIG(shortcut)
+        self.fileOpenAction.setText(QCoreApplication.translate("MainWindow", u"&Open File", None))
+#if QT_CONFIG(shortcut)
+        self.fileOpenAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+O", None))
+#endif // QT_CONFIG(shortcut)
+        self.fileSaveAction.setText(QCoreApplication.translate("MainWindow", u"&Save File", None))
+#if QT_CONFIG(shortcut)
+        self.fileSaveAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+S", None))
+#endif // QT_CONFIG(shortcut)
+        self.fileSaveAsAction.setText(QCoreApplication.translate("MainWindow", u"Save File &as ...", None))
+#if QT_CONFIG(shortcut)
+        self.fileSaveAsAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+Shift+S", None))
+#endif // QT_CONFIG(shortcut)
+        self.rowInsertBeforeAction.setText(QCoreApplication.translate("MainWindow", u"Insert &Before	Ctrl+Shift+I", None))
+#if QT_CONFIG(shortcut)
+        self.rowInsertBeforeAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+Shift+I", None))
+#endif // QT_CONFIG(shortcut)
+        self.rowInsertAfterAction.setText(QCoreApplication.translate("MainWindow", u"Insert &After	Alt+Shift+I", None))
+#if QT_CONFIG(shortcut)
+        self.rowInsertAfterAction.setShortcut(QCoreApplication.translate("MainWindow", u"Alt+Shift+I", None))
+#endif // QT_CONFIG(shortcut)
+        self.rowMoveUpAction.setText(QCoreApplication.translate("MainWindow", u"Move &Up	Ctrl+Shift+Up", None))
+        self.rowMoveDownAction.setText(QCoreApplication.translate("MainWindow", u"Move &Down	Ctrl+Shift+Down", None))
+        self.rowMoveOutUpAction.setText(QCoreApplication.translate("MainWindow", u"Move Out of Parent (&Up)	Ctrl+Alt+Up", None))
+        self.rowMoveOutDownAction.setText(QCoreApplication.translate("MainWindow", u"Move Out of Parent (&Down)	Ctrl+Alt+Down", None))
+        self.navigationGoToParentAction.setText(QCoreApplication.translate("MainWindow", u"Go to &Parent	Alt+Up", None))
+        self.navigationPreviousSiblingAction.setText(QCoreApplication.translate("MainWindow", u"&Previous Sibling	Ctrl+Up", None))
+        self.navigationNextSiblingAction.setText(QCoreApplication.translate("MainWindow", u"&Next Sibling	Ctrl+Down", None))
+        self.navigationFirstSiblingAction.setText(QCoreApplication.translate("MainWindow", u"&First Sibling	Ctrl+Shift+Home", None))
+        self.navigationLastSiblingAction.setText(QCoreApplication.translate("MainWindow", u"&Last Sibling	Ctrl+Shift+End", None))
+        self.navigationGoToChildAction.setText(QCoreApplication.translate("MainWindow", u"Go to &Child	Alt+Down", None))
+        self.navigationUpTenRowsAction.setText(QCoreApplication.translate("MainWindow", u"Up 10 Rows	Ctrl+Shift+PgUp", None))
+        self.navigationDownTenRowsAction.setText(QCoreApplication.translate("MainWindow", u"Down 10 Rows	Ctrl+Shift+PgDn", None))
+        self.navigationBackAction.setText(QCoreApplication.translate("MainWindow", u"&Back	Alt+Left", None))
+        self.navigationForwardAction.setText(QCoreApplication.translate("MainWindow", u"&Forward	Alt+Right", None))
+        self.viewExpandAllAction.setText(QCoreApplication.translate("MainWindow", u"Expand All", None))
+        self.viewCollapseAllAction.setText(QCoreApplication.translate("MainWindow", u"Collapse All", None))
+        self.viewZoomInAction.setText(QCoreApplication.translate("MainWindow", u"Zoom In", None))
+#if QT_CONFIG(shortcut)
+        self.viewZoomInAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl++", None))
+#endif // QT_CONFIG(shortcut)
+        self.viewZoomOutAction.setText(QCoreApplication.translate("MainWindow", u"Zoom Out", None))
+#if QT_CONFIG(shortcut)
+        self.viewZoomOutAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+-", None))
+#endif // QT_CONFIG(shortcut)
+        self.viewResetZoomAction.setText(QCoreApplication.translate("MainWindow", u"Reset Zoom", None))
+#if QT_CONFIG(shortcut)
+        self.viewResetZoomAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+0", None))
+#endif // QT_CONFIG(shortcut)
+        self.fileCopyPathAction.setText(QCoreApplication.translate("MainWindow", u"Copy Full File &Path", None))
+#if QT_CONFIG(tooltip)
+        self.fileCopyPathAction.setToolTip(QCoreApplication.translate("MainWindow", u"Copy absolute path of the current document", None))
+#endif // QT_CONFIG(tooltip)
+#if QT_CONFIG(shortcut)
+        self.fileCopyPathAction.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+Alt+C", None))
+#endif // QT_CONFIG(shortcut)
+        self.fileMenu.setTitle(QCoreApplication.translate("MainWindow", u"&File", None))
+        self.actionsMenu.setTitle(QCoreApplication.translate("MainWindow", u"&Actions", None))
+        self.navigationMenu.setTitle(QCoreApplication.translate("MainWindow", u"&Navigation", None))
+        self.viewMenu.setTitle(QCoreApplication.translate("MainWindow", u"&View", None))
     # retranslateUi
+

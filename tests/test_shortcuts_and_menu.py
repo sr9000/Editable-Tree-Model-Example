@@ -108,6 +108,14 @@ def test_delete_shortcut_not_ambiguous_and_deletes_once(qtbot):
         QApplication.processEvents()
 
 
+def _split_shortcut_label(action) -> tuple[str, str]:
+    text = action.text()
+    if "\t" in text:
+        label, shortcut = text.split("\t", 1)
+        return label.replace("&", ""), shortcut
+    return text.replace("&", ""), action.shortcut().toString()
+
+
 def test_context_menu_shows_shortcuts_for_registered_actions(qtbot):
     tab = JsonTab(lambda *_: None, data={"obj": {"x": 1, "y": 2}, "tail": 3}, show_root=True)
     qtbot.addWidget(tab)
@@ -127,18 +135,22 @@ def test_context_menu_shows_shortcuts_for_registered_actions(qtbot):
             if submenu is not None:
                 _collect(submenu)
             elif action.text():
-                seen[action.text()] = action.shortcut().toString()
+                label, shortcut = _split_shortcut_label(action)
+                seen[label] = shortcut
 
     menu = show_context_menu(tab.view, position, execute=False)
     assert menu is not None
     _collect(menu)
 
-    assert seen["Insert Before"] == "Ctrl+I"
-    assert seen["Insert After"] == "Ctrl+Shift+I"
+    assert seen["Insert (smart)"] == "Ctrl+I"
+    assert seen["Insert Before"] == "Ctrl+Shift+I"
+    assert seen["Insert After"] == "Alt+Shift+I"
+    assert seen["Insert Child at End"] == "Alt+I"
+    assert seen["Insert as Child"] == ""
     assert seen["Duplicate"] == "Ctrl+D"
     assert seen["Delete"] == "Del"
-    assert seen["Move Up"] == "Alt+Up"
-    assert seen["Move Down"] == "Alt+Down"
+    assert seen["Move Up"] == "Ctrl+Shift+Up"
+    assert seen["Move Down"] == "Ctrl+Shift+Down"
     assert seen["Move Out of Parent (Up)"] == "Ctrl+Alt+Up"
     assert seen["Move Out of Parent (Down)"] == "Ctrl+Alt+Down"
     assert "Sort Keys" not in seen

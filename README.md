@@ -219,6 +219,29 @@ prefix list, use **File ▸ Secret word prefixes…**.
 2. Right-click a match and choose **Go To** — the filter clears and
    the editor jumps to that row.
 
+### Navigate a large tree
+
+- `Ctrl+↓` / `Ctrl+↑` walk to the next / previous sibling; forward
+  bubbles to the parent's next sibling, backward backs up to the
+  parent first.
+- `Alt+↑` selects the parent and `Alt+↓` opens a child picker
+  (filterable names for objects, a numeric index for arrays).
+- `Alt+←` / `Alt+→` walk the per-tab navigation history.
+- `Ctrl+Shift+Home` / `Ctrl+Shift+End` select the first / last child of
+  the current parent.
+- `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
+  time, including inside a filtered view.
+- The breadcrumb above the tree and the parent-level strip below it are
+  clickable. Structural jumps are disabled while the filter contains
+  text; Up/Down, PgUp/PgDn and the ten-row jumps still work there.
+
+### Choose a type from the keyboard
+
+With the tree focused and no cell editor open, `t` opens a short type
+menu (integer, float, string, multiline, boolean, object, array, null).
+`Shift+T` opens the full selector, including UTF-8 text, secret text,
+date/time, binary and RGB/RGBA types.
+
 ### Reload a file edited externally
 
 If another tool changes the file on disk, press `Ctrl+R`. If you have
@@ -238,13 +261,21 @@ Overwrite to save your edits over disk, or Cancel.
 | `Ctrl+W` / `Ctrl+Shift+T`      | Close current tab / Reopen last closed tab                   |
 | `Ctrl+F`                       | Focus filter                                                 |
 | `F2` or `Enter`                | Edit current cell                                            |
-| `Ctrl+I` / `Ctrl+Shift+I`      | Insert sibling before / after                                |
+| `Ctrl+I`                       | Insert (smart): sibling after a scalar, child at a container front |
+| `Alt+I`                        | Insert (smart): sibling after a scalar, child at a container end   |
+| `Ctrl+Shift+I` / `Alt+Shift+I` | Insert sibling before / after                                |
 | `Del`                          | Remove selection                                             |
 | `Ctrl+D`                       | Duplicate selection                                          |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste                                           |
 | `Ctrl+Shift+V`                 | Multi-paste: insert clipboard entries after selected targets |
 | `Ctrl+Alt+V`                   | Multi-paste: replace selected target values                  |
-| `Alt+↑` / `Alt+↓`              | Move selection up / down                                     |
+| `Ctrl+↓` / `Ctrl+↑`            | Next / previous sibling                                      |
+| `Alt+↑` / `Alt+↓`              | Go to parent / go to child                                   |
+| `Alt+←` / `Alt+→`              | Navigation history back / forward                            |
+| `Ctrl+Shift+Home` / `Ctrl+Shift+End` | First / last sibling of the current parent              |
+| `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` | Up / down ten visible rows                           |
+| `t` / `Shift+T`                | Basic type menu / full type selector                         |
+| `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move selection up / down                                    |
 | `Ctrl+Alt+↑` / `Ctrl+Alt+↓`    | Promote selection out of its parent                          |
 | `Ctrl+Alt+S`                   | Sort keys under selected object                              |
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset                                        |

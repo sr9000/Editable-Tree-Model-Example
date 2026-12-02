@@ -9,7 +9,7 @@ from themes import LIGHT_DEFAULT
 from themes.icon_provider import IconProvider, StubIconProvider
 from themes.spec import ThemeSpec
 from tree.item import JsonTreeItem
-from tree.types import USER_SELECTABLE_TYPES, canonical_type
+from tree.types import BASIC_USER_SELECTABLE_TYPES, USER_SELECTABLE_TYPES, JsonType, canonical_type
 
 
 class JsonTypeDelegate(QStyledItemDelegate):
@@ -58,6 +58,7 @@ class JsonTypeDelegate(QStyledItemDelegate):
         # ``tests/test_smoke_mainwindow.py`` from logging
         # ``edit: editing failed``.
         self._interactive: bool = False
+        self._type_menu_mode: str = "full"
         # ``last_edit_result`` carries the post-commit decision (notably the
         # ``reopen_value_editor`` flag set by the host context) so callers can
         # consult an explicit ``EditResult`` instead of the private
@@ -77,6 +78,28 @@ class JsonTypeDelegate(QStyledItemDelegate):
         whether to auto-reopen the value editor.
         """
         return self._interactive
+
+    @property
+    def type_menu_mode(self) -> str:
+        """Current combo contents: ``"basic"`` or ``"full"``."""
+        return self._type_menu_mode
+
+    def set_type_menu_mode(self, mode: str) -> None:
+        if mode not in {"basic", "full"}:
+            raise ValueError(f"Unsupported type menu mode: {mode!r}")
+        self._type_menu_mode = mode
+
+    def _types_for_index(self, index: QModelIndex) -> tuple[JsonType, ...]:
+        if self._type_menu_mode != "basic":
+            return USER_SELECTABLE_TYPES
+        types = list(BASIC_USER_SELECTABLE_TYPES)
+        source_index = self._source_index(index)
+        item = source_index.internalPointer() if source_index.isValid() else None
+        if isinstance(item, JsonTreeItem):
+            current = canonical_type(item.json_type)
+            if current not in types:
+                types.append(current)
+        return tuple(types)
 
     def _context_for(self, host) -> DelegateEditContext:
         if self._edit_context is not None:
@@ -144,7 +167,7 @@ class JsonTypeDelegate(QStyledItemDelegate):
                 icon_size = host_size
         editor.setIconSize(icon_size)
         editor.view().setIconSize(icon_size)
-        for tp in USER_SELECTABLE_TYPES:
+        for tp in self._types_for_index(index):
             editor.addItem(self._icon_provider.for_type(tp), tp.value, tp)
         self._set_active_type_edit_index(self._source_index(index))
         return editor
@@ -156,6 +179,7 @@ class JsonTypeDelegate(QStyledItemDelegate):
             source_index = self._source_index(index)
             if self._is_active_type_edit_index(source_index):
                 self._set_active_type_edit_index(QModelIndex())
+            self._type_menu_mode = "full"
 
     def setEditorData(self, editor: QComboBox, index: QModelIndex):
         source_index = self._source_index(index)
