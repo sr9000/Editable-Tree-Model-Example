@@ -18,7 +18,13 @@ from documents.states.editing.tree_actions import TreeAction
 from state.affix_mru import AffixMRU
 from tree.item import JsonTreeItem
 from tree.model import JsonTreeModel
-from tree_actions.structure import insert_child_current, insert_sibling_after, insert_sibling_before
+from tree.types import JsonType
+from tree_actions.structure import (
+    insert_child_at_end,
+    insert_child_current,
+    insert_sibling_after,
+    insert_sibling_before,
+)
 from undo.commands import _MoveRowsCmd
 from undo.diff import DiffApplier
 
@@ -91,6 +97,46 @@ class EditingController(QObject):
         if tab.editability.is_read_only:
             return False
         return insert_child_current(tab.view_state.view)
+
+    def _current_item_type(self) -> JsonType | None:
+        row0 = self._tab.navigation.current_source_row()
+        if row0.isValid():
+            item = self._tab.model.get_item(row0)
+        else:
+            item = self._tab.model.root_item
+        return None if item is None else item.json_type
+
+    def do_insert_smart(self) -> bool:
+        """Insert after a scalar, or at the front of a container."""
+        tab = self._tab
+        if tab.editability.is_read_only:
+            return False
+        current_type = self._current_item_type()
+        if current_type in (JsonType.OBJECT, JsonType.ARRAY):
+            inserted = insert_child_current(tab.view_state.view)
+            message = "Inserted child at front"
+        else:
+            inserted = insert_sibling_after(tab.view_state.view)
+            message = "Inserted sibling after"
+        if inserted:
+            tab.show_status(message, 1500)
+        return inserted
+
+    def do_insert_smart_end(self) -> bool:
+        """Insert after a scalar, or at the end of a container."""
+        tab = self._tab
+        if tab.editability.is_read_only:
+            return False
+        current_type = self._current_item_type()
+        if current_type in (JsonType.OBJECT, JsonType.ARRAY):
+            inserted = insert_child_at_end(tab.view_state.view)
+            message = "Inserted child at end"
+        else:
+            inserted = insert_sibling_after(tab.view_state.view)
+            message = "Inserted sibling after"
+        if inserted:
+            tab.show_status(message, 1500)
+        return inserted
 
     def commit_set_data(self, index: QModelIndex, value: Any, role: Qt.ItemDataRole = Qt.ItemDataRole.EditRole) -> bool:
         return self._tab.mutations.commit_set_data(index, value, role)

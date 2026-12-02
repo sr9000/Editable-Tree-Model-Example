@@ -304,6 +304,7 @@ class TabValidationController(QObject):
         view = self._tab.view_state.view
         view.setCurrentIndex(view_row)
         view.scrollTo(view_row, QAbstractItemView.ScrollHint.PositionAtCenter)
+        self._tab.navigation.record_current_path()
         if not edit:
             return True
         source_value = source_row.siblingAtColumn(2)

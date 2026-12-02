@@ -67,9 +67,32 @@
      <string>&amp;Actions</string>
     </property>
     <addaction name="rowInsertAction"/>
+    <addaction name="rowInsertBeforeAction"/>
     <addaction name="rowInsertAfterAction"/>
     <addaction name="separator"/>
     <addaction name="rowRemoveAction"/>
+    <addaction name="separator"/>
+    <addaction name="rowMoveUpAction"/>
+    <addaction name="rowMoveDownAction"/>
+    <addaction name="rowMoveOutUpAction"/>
+    <addaction name="rowMoveOutDownAction"/>
+   </widget>
+   <widget class="QMenu" name="navigationMenu">
+    <property name="title">
+     <string>&amp;Navigation</string>
+    </property>
+    <addaction name="navigationGoToParentAction"/>
+    <addaction name="navigationPreviousSiblingAction"/>
+    <addaction name="navigationNextSiblingAction"/>
+    <addaction name="navigationFirstSiblingAction"/>
+    <addaction name="navigationLastSiblingAction"/>
+    <addaction name="navigationGoToChildAction"/>
+    <addaction name="separator"/>
+    <addaction name="navigationUpTenRowsAction"/>
+    <addaction name="navigationDownTenRowsAction"/>
+    <addaction name="separator"/>
+    <addaction name="navigationBackAction"/>
+    <addaction name="navigationForwardAction"/>
    </widget>
    <widget class="QMenu" name="viewMenu">
     <property name="title">
@@ -84,6 +107,7 @@
    </widget>
    <addaction name="fileMenu"/>
    <addaction name="actionsMenu"/>
+   <addaction name="navigationMenu"/>
    <addaction name="viewMenu"/>
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
@@ -97,7 +121,7 @@
   </action>
   <action name="rowInsertAction">
    <property name="text">
-    <string>&amp;Insert Row</string>
+    <string>Insert (&amp;smart)&#9;Ctrl+I</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+I</string>
@@ -143,12 +167,90 @@
     <string>Ctrl+Shift+S</string>
    </property>
   </action>
-  <action name="rowInsertAfterAction">
+  <action name="rowInsertBeforeAction">
    <property name="text">
-    <string>Insert Row &amp;after</string>
+    <string>Insert &amp;Before&#9;Ctrl+Shift+I</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+Shift+I</string>
+   </property>
+  </action>
+  <action name="rowInsertAfterAction">
+   <property name="text">
+    <string>Insert &amp;After&#9;Alt+Shift+I</string>
+   </property>
+   <property name="shortcut">
+    <string>Alt+Shift+I</string>
+   </property>
+  </action>
+  <action name="rowMoveUpAction">
+   <property name="text">
+    <string>Move &amp;Up&#9;Ctrl+Shift+Up</string>
+   </property>
+  </action>
+  <action name="rowMoveDownAction">
+   <property name="text">
+    <string>Move &amp;Down&#9;Ctrl+Shift+Down</string>
+   </property>
+  </action>
+  <action name="rowMoveOutUpAction">
+   <property name="text">
+    <string>Move Out of Parent (&amp;Up)&#9;Ctrl+Alt+Up</string>
+   </property>
+  </action>
+  <action name="rowMoveOutDownAction">
+   <property name="text">
+    <string>Move Out of Parent (&amp;Down)&#9;Ctrl+Alt+Down</string>
+   </property>
+  </action>
+  <action name="navigationGoToParentAction">
+   <property name="text">
+    <string>Go to &amp;Parent&#9;Alt+Up</string>
+   </property>
+  </action>
+  <action name="navigationPreviousSiblingAction">
+   <property name="text">
+    <string>&amp;Previous Sibling&#9;Ctrl+Up</string>
+   </property>
+  </action>
+  <action name="navigationNextSiblingAction">
+   <property name="text">
+    <string>&amp;Next Sibling&#9;Ctrl+Down</string>
+   </property>
+  </action>
+  <action name="navigationFirstSiblingAction">
+   <property name="text">
+    <string>&amp;First Sibling&#9;Ctrl+Shift+Home</string>
+   </property>
+  </action>
+  <action name="navigationLastSiblingAction">
+   <property name="text">
+    <string>&amp;Last Sibling&#9;Ctrl+Shift+End</string>
+   </property>
+  </action>
+  <action name="navigationGoToChildAction">
+   <property name="text">
+    <string>Go to &amp;Child&#9;Alt+Down</string>
+   </property>
+  </action>
+  <action name="navigationUpTenRowsAction">
+   <property name="text">
+    <string>Up 10 Rows&#9;Ctrl+Shift+PgUp</string>
+   </property>
+  </action>
+  <action name="navigationDownTenRowsAction">
+   <property name="text">
+    <string>Down 10 Rows&#9;Ctrl+Shift+PgDn</string>
+   </property>
+  </action>
+  <action name="navigationBackAction">
+   <property name="text">
+    <string>&amp;Back&#9;Alt+Left</string>
+   </property>
+  </action>
+  <action name="navigationForwardAction">
+   <property name="text">
+    <string>&amp;Forward&#9;Alt+Right</string>
    </property>
   </action>
   <action name="viewExpandAllAction">

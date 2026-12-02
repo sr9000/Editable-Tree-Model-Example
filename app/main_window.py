@@ -34,7 +34,15 @@ from documents.seams.document_protocol import Document
 from settings import APPLICATION_ID, WINDOW_DEFAULT_SIZE
 from tree_actions.clipboard import clipboard_to_tab_data
 from tree_actions.field_case import FIELD_CASE_LABELS, FIELD_CASE_ORDER, FieldCase
-from tree_actions.structure import collapse_all, delete_selection, expand_all
+from tree_actions.structure import (
+    collapse_all,
+    delete_selection,
+    expand_all,
+    move_selection_down,
+    move_selection_out_down,
+    move_selection_out_up,
+    move_selection_up,
+)
 from tree_actions.structure import switch_document_case as switch_case_document
 from ui.mainwindow import Ui_MainWindow
 
@@ -455,9 +463,112 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         self.update_actions()
 
+    def insert_row_smart(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+
+        if not tab.editing.do_insert_smart():
+            return
+
+        self.update_actions()
+
+    def insert_row_smart_end(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+
+        if not tab.editing.do_insert_smart_end():
+            return
+
+        self.update_actions()
+
     def insert_row(self):
         # Backward-compatible helper used by old call sites.
-        self.insert_row_after()
+        self.insert_row_smart()
+
+    def move_row_up(self):
+        view = self._current_view()
+        if view is not None and move_selection_up(view):
+            self.update_actions()
+
+    def move_row_down(self):
+        view = self._current_view()
+        if view is not None and move_selection_down(view):
+            self.update_actions()
+
+    def move_row_out_up(self):
+        view = self._current_view()
+        if view is not None and move_selection_out_up(view):
+            self.update_actions()
+
+    def move_row_out_down(self):
+        view = self._current_view()
+        if view is not None and move_selection_out_down(view):
+            self.update_actions()
+
+    def _run_navigation(self, method_name: str) -> None:
+        tab = self._current_tab()
+        if tab is None:
+            return
+        navigation = tab.navigation
+        handlers = {
+            "go_to_parent": navigation.go_to_parent,
+            "go_previous_sibling": navigation.go_previous_sibling,
+            "go_next_sibling": navigation.go_next_sibling,
+            "go_first_sibling": navigation.go_first_sibling,
+            "go_last_sibling": navigation.go_last_sibling,
+            "go_to_child": navigation.go_to_child,
+        }
+        handler = handlers[method_name]
+        handler()
+        self.update_actions()
+
+    def navigate_to_parent(self):
+        self._run_navigation("go_to_parent")
+
+    def navigate_previous_sibling(self):
+        self._run_navigation("go_previous_sibling")
+
+    def navigate_next_sibling(self):
+        self._run_navigation("go_next_sibling")
+
+    def navigate_first_sibling(self):
+        self._run_navigation("go_first_sibling")
+
+    def navigate_last_sibling(self):
+        self._run_navigation("go_last_sibling")
+
+    def navigate_to_child(self):
+        self._run_navigation("go_to_child")
+
+    def navigate_up_ten_rows(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+        tab.navigation.jump_ten_rows(up=True)
+        self.update_actions()
+
+    def navigate_down_ten_rows(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+        tab.navigation.jump_ten_rows(up=False)
+        self.update_actions()
+
+    def navigate_back(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+        tab.navigation.history_back()
+        self.update_actions()
+
+    def navigate_forward(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+        tab.navigation.history_forward()
+        self.update_actions()
 
     def remove_row(self):
         view = self._current_view()

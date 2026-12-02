@@ -280,6 +280,46 @@ def insert_child_current(tree_view: QTreeView) -> bool:
     return action_insert_child(tree_view, current, model)
 
 
+def insert_child_at_end(tree_view: QTreeView) -> bool:
+    """Append a new child after the last existing child of the current container."""
+    model, _proxy = _resolve_model(tree_view)
+    if model is None:
+        return False
+
+    current = _to_source_index(tree_view.currentIndex())
+    if current.isValid():
+        parent_row0 = _row0(model, current)
+    elif model.show_root:
+        parent_row0 = model.index(0, 0, QModelIndex())
+    else:
+        parent_row0 = QModelIndex()
+
+    parent_item = model.get_item(parent_row0)
+    if parent_item.json_type not in (JsonType.OBJECT, JsonType.ARRAY):
+        return False
+
+    row = parent_item.child_count()
+    tab = _tab_of(tree_view)
+    if tab is not None:
+        name = parent_item._unique_child_name() if parent_item.json_type is JsonType.OBJECT else None
+        ok = tab.mutations.push_insert_rows(
+            [
+                {
+                    "parent_path": tab.mutations.index_path(parent_row0),
+                    "row": row,
+                    "value": None,
+                    "name": name,
+                }
+            ],
+            label="insert child at end",
+        )
+        if ok:
+            tree_view.expand(_to_view_index(tree_view, parent_row0))
+        return ok
+
+    return model.insertRow(row, parent_row0)
+
+
 def delete_selection(tree_view: QTreeView) -> bool:
     model, _proxy = _resolve_model(tree_view)
     if model is None:

@@ -19,7 +19,8 @@ Model".
 | **App Shell**       | `main.py`, `app/main_window.py`                                                                                 |
 | **Document/Tab**    | `documents/tab.py` (JsonTab — thin facade / routing surface)                                                    |
 | **Tab Composition** | `documents/composition/` (bootstrap, setup, factory, dependencies, marker, demo_data)                           |
-| **Tab Controllers** | `documents/controllers/` (appearance, navigation, editability, validation, history, view, status, number_types) |
+| **Tab Controllers** | `documents/controllers/` (appearance, navigation + navigation_history, editability, validation, history, view, status, number_types) |
+| **Tab Widgets**     | `documents/widgets/` (breadcrumb bar, parent-level bar, child pickers)                                          |
 | **Tab States**      | `documents/states/` (io_controller, view_state, editing_controller + editing/)                                  |
 | **Document Seams**  | `documents/seams/mutation_gateway.py`, `documents/seams/document_protocol.py`                                   |
 | **Tree Data Model** | `tree/model.py`, `tree/item.py`, `tree/filter_proxy.py`                                                         |
@@ -37,7 +38,7 @@ Model".
 
 - **Strict Undo/Redo**: ALL mutations (renames, value edits, type changes, structural moves) must be routed through
   `JsonTab.push_*` or `commit_set_data` to ensure they are undoable via `QUndoCommand`s.
-- **Anchor-based Moves**: Every structural move (Drag-and-drop, Keyboard Alt+Up/Down, Cut/Paste) uses the `MoveAnchor`
+- **Anchor-based Moves**: Every structural move (Drag-and-drop, Keyboard Ctrl+Shift+Up/Down, Cut/Paste) uses the `MoveAnchor`
   primitive in `tree_actions/anchors.py`. This ensures consistency across different UI interactions.
 - **Type-Centric**: Type inference (`tree/types.py`) and coercion (`tree/item_coercion.py`) are the source of truth for
   how data is handled. Don't scatter type logic in the UI.

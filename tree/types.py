@@ -369,6 +369,18 @@ PSEUDO_FAMILY: frozenset[JsonType] = PSEUDO_TEXT_FAMILY | frozenset({JsonType.RA
 # because they are derived purely from content.
 USER_SELECTABLE_TYPES: tuple[JsonType, ...] = tuple(t for t in JsonType if t not in PSEUDO_FAMILY)
 
+# Short list for the `t` type menu. Specialized types stay behind Shift+T.
+BASIC_USER_SELECTABLE_TYPES: tuple[JsonType, ...] = (
+    JsonType.INTEGER,
+    JsonType.FLOAT,
+    JsonType.STRING,
+    JsonType.MULTILINE,
+    JsonType.BOOLEAN,
+    JsonType.OBJECT,
+    JsonType.ARRAY,
+    JsonType.NULL,
+)
+
 # Binary value family: standard and URL-safe base64, each optionally compressed.
 BINARY_FAMILY: frozenset[JsonType] = frozenset(
     {

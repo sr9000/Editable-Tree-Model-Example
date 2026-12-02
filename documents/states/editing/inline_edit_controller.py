@@ -70,6 +70,7 @@ class InlineEditController(QObject):
 
         if current.column() == 1:
             if tab.view_state.view.model().flags(current) & Qt.ItemFlag.ItemIsEditable:
+                tab.view_state.type_delegate.set_type_menu_mode("full")
                 tab.view_state.view.edit(current)
                 QTimer.singleShot(0, self.open_active_type_combo_popup)
             return
@@ -95,6 +96,31 @@ class InlineEditController(QObject):
             if combo.parent() is tab.view_state.view.viewport() and combo.isVisible():
                 combo.showPopup()
                 return
+
+    def open_type_menu_for_current_row(self, *, full: bool) -> bool:
+        """Open the type selector for the current row's Type cell."""
+        tab = self._context.tab
+        if tab.editability.is_read_only:
+            return False
+        view = tab.view_state.view
+        if view.state() == QAbstractItemView.State.EditingState:
+            return False
+        current = view.currentIndex()
+        if not current.isValid():
+            return False
+        type_index = current.siblingAtColumn(1)
+        if not type_index.isValid():
+            return False
+        model = view.model()
+        if model is None or not (model.flags(type_index) & Qt.ItemFlag.ItemIsEditable):
+            return False
+
+        delegate = tab.view_state.type_delegate
+        delegate.set_type_menu_mode("full" if full else "basic")
+        view.setCurrentIndex(type_index)
+        view.edit(type_index)
+        QTimer.singleShot(0, self.open_active_type_combo_popup)
+        return True
 
 
 __all__ = ["InlineEditController"]

@@ -28,9 +28,8 @@ from tree_actions.structure import (
     delete_selection,
     duplicate_selection,
     expand_selection_recursive,
+    insert_child_at_end,
     insert_child_current,
-    insert_sibling_after,
-    insert_sibling_before,
     move_selection_down,
     move_selection_out_down,
     move_selection_out_up,
@@ -40,12 +39,38 @@ from tree_actions.structure import (
 )
 
 
-def _add(menu: QMenu, text: str, slot, *, enabled: bool = True, shortcut: str | None = None):
+def _add(
+    menu: QMenu,
+    text: str,
+    slot,
+    *,
+    enabled: bool = True,
+    shortcut: str | None = None,
+    shortcut_text: str | None = None,
+):
     if not enabled:
         return None
+    if shortcut_text is not None:
+        text = f"{text}\t{shortcut_text}"
     act = menu.addAction(text)
     if shortcut is not None:
         act.setShortcut(QKeySequence(shortcut))
+    act.setEnabled(enabled)
+    act.triggered.connect(slot)
+    return act
+
+
+def _add_display_only(
+    menu: QMenu,
+    text: str,
+    slot,
+    *,
+    enabled: bool = True,
+    shortcut_text: str | None = None,
+):
+    if shortcut_text is not None:
+        text = f"{text}\t{shortcut_text}"
+    act = menu.addAction(text)
     act.setEnabled(enabled)
     act.triggered.connect(slot)
     return act
@@ -152,6 +177,9 @@ def _goto_row_and_clear_search(tree_view: QTreeView, clicked_index) -> bool:
     if tab is None:
         return False
 
+    if not tab.navigation.history.entries:
+        tab.navigation.record_current_path()
+
     search_edit = tab.search_edit
 
     if search_edit.text():
@@ -181,6 +209,7 @@ def _goto_row_and_clear_search(tree_view: QTreeView, clicked_index) -> bool:
             QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows,
         )
         sm.setCurrentIndex(view_target, QItemSelectionModel.SelectionFlag.NoUpdate)
+    tab.navigation.record_current_path()
     return True
 
 
@@ -210,6 +239,69 @@ def _add_switch_case_submenu(menu: QMenu, title: str, tree_view: QTreeView, *, r
             lambda _checked=False, s=case_style: switch_selection_case(tree_view, s, recursive=recursive),
             enabled=enabled,
         )
+
+
+def _add_navigation_submenu(menu: QMenu, tree_view: QTreeView, *, has_selection: bool) -> None:
+    tab = _find_enter_edit_target(tree_view)
+    if tab is None:
+        return
+    nav = tab.navigation
+    structural = has_selection and not nav.filter_active
+    submenu = menu.addMenu("Navigation")
+    _add_display_only(submenu, "Go to Parent", nav.go_to_parent, enabled=structural, shortcut_text="Alt+Up")
+    _add_display_only(
+        submenu,
+        "Previous Sibling",
+        nav.go_previous_sibling,
+        enabled=structural,
+        shortcut_text="Ctrl+Up",
+    )
+    _add_display_only(submenu, "Next Sibling", nav.go_next_sibling, enabled=structural, shortcut_text="Ctrl+Down")
+    _add_display_only(
+        submenu,
+        "First Sibling",
+        nav.go_first_sibling,
+        enabled=structural,
+        shortcut_text="Ctrl+Shift+Home",
+    )
+    _add_display_only(
+        submenu,
+        "Last Sibling",
+        nav.go_last_sibling,
+        enabled=structural,
+        shortcut_text="Ctrl+Shift+End",
+    )
+    _add_display_only(submenu, "Go to Child", nav.go_to_child, enabled=structural, shortcut_text="Alt+Down")
+    submenu.addSeparator()
+    _add_display_only(
+        submenu,
+        "Up 10 Rows",
+        lambda: nav.jump_ten_rows(up=True),
+        enabled=has_selection,
+        shortcut_text="Ctrl+Shift+PgUp",
+    )
+    _add_display_only(
+        submenu,
+        "Down 10 Rows",
+        lambda: nav.jump_ten_rows(up=False),
+        enabled=has_selection,
+        shortcut_text="Ctrl+Shift+PgDn",
+    )
+    submenu.addSeparator()
+    _add_display_only(
+        submenu,
+        "Back",
+        nav.history_back,
+        enabled=not nav.filter_active and nav.history.can_back,
+        shortcut_text="Alt+Left",
+    )
+    _add_display_only(
+        submenu,
+        "Forward",
+        nav.history_forward,
+        enabled=not nav.filter_active and nav.history.can_forward,
+        shortcut_text="Alt+Right",
+    )
 
 
 def _warn_large_open_file(tree_view: QTreeView, path: Path) -> bool:
@@ -361,6 +453,7 @@ def show_context_menu(tree_view: QTreeView, position: QPoint, *, execute: bool =
         can_move_down = has_non_root
 
     clipboard_has = has_clipboard_entries()
+    _add_navigation_submenu(context_menu, tree_view, has_selection=has_selection)
 
     # ------------------------------------------------------------------
     # Edit group: copy / cut / delete / duplicate
@@ -447,25 +540,46 @@ def show_context_menu(tree_view: QTreeView, position: QPoint, *, execute: bool =
             paste_menu.addSeparator()
 
     # ------------------------------------------------------------------
-    # Insert submenu (fresh empty node) — three placements
+    # Insert submenu (fresh empty node) — smart + explicit placements
     # ------------------------------------------------------------------
     if has_non_root or can_insert_child:
         insert_menu = context_menu.addMenu("Insert")
-        _add(
+        edit_tab = _find_enter_edit_target(tree_view)
+        can_insert = bool(edit_tab is not None and not edit_tab.editability.is_read_only)
+        _add_display_only(
+            insert_menu,
+            "Insert (smart)",
+            lambda: edit_tab.editing.do_insert_smart() if edit_tab is not None else False,
+            enabled=can_insert and has_selection,
+            shortcut_text="Ctrl+I",
+        )
+        _add_display_only(
             insert_menu,
             "Insert Before",
-            lambda: insert_sibling_before(tree_view),
-            enabled=has_non_root,
-            shortcut="Ctrl+I",
+            lambda: edit_tab.editing.do_insert_sibling_before() if edit_tab is not None else False,
+            enabled=can_insert and has_non_root,
+            shortcut_text="Ctrl+Shift+I",
         )
-        _add(
+        _add_display_only(
             insert_menu,
             "Insert After",
-            lambda: insert_sibling_after(tree_view),
-            enabled=has_non_root,
-            shortcut="Ctrl+Shift+I",
+            lambda: edit_tab.editing.do_insert_sibling_after() if edit_tab is not None else False,
+            enabled=can_insert and has_non_root,
+            shortcut_text="Alt+Shift+I",
         )
-        _add(insert_menu, "Insert as Child", lambda: insert_child_current(tree_view), enabled=can_insert_child)
+        _add_display_only(
+            insert_menu,
+            "Insert as Child",
+            lambda: insert_child_current(tree_view),
+            enabled=can_insert and can_insert_child,
+        )
+        _add_display_only(
+            insert_menu,
+            "Insert Child at End",
+            lambda: insert_child_at_end(tree_view),
+            enabled=can_insert and can_insert_child,
+            shortcut_text="Alt+I",
+        )
 
     if context_menu.actions():
         context_menu.addSeparator()
@@ -491,21 +605,33 @@ def show_context_menu(tree_view: QTreeView, position: QPoint, *, execute: bool =
     # ------------------------------------------------------------------
     # Arrange group: move / sort
     # ------------------------------------------------------------------
-    _add(context_menu, "Move Up", lambda: move_selection_up(tree_view), enabled=can_move_up, shortcut="Alt+Up")
-    _add(context_menu, "Move Down", lambda: move_selection_down(tree_view), enabled=can_move_down, shortcut="Alt+Down")
+    _add(
+        context_menu,
+        "Move Up",
+        lambda: move_selection_up(tree_view),
+        enabled=can_move_up,
+        shortcut_text="Ctrl+Shift+Up",
+    )
+    _add(
+        context_menu,
+        "Move Down",
+        lambda: move_selection_down(tree_view),
+        enabled=can_move_down,
+        shortcut_text="Ctrl+Shift+Down",
+    )
     _add(
         context_menu,
         "Move Out of Parent (Up)",
         lambda: move_selection_out_up(tree_view),
         enabled=can_move_out,
-        shortcut="Ctrl+Alt+Up",
+        shortcut_text="Ctrl+Alt+Up",
     )
     _add(
         context_menu,
         "Move Out of Parent (Down)",
         lambda: move_selection_out_down(tree_view),
         enabled=can_move_out,
-        shortcut="Ctrl+Alt+Down",
+        shortcut_text="Ctrl+Alt+Down",
     )
     _add(
         context_menu,

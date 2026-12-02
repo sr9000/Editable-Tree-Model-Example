@@ -116,6 +116,7 @@ def bootstrap(
     tab.appearance.set_monospace_fields_enabled(tab.appearance.monospace_fields_enabled)
     init_shortcuts(tab)
     init_search_filter(tab)
+    tab._navigation.attach()
 
     # Create the viewport controller after the view and proxy exist.
     view_controller = ViewController(tab)
