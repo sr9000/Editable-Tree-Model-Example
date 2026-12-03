@@ -34,20 +34,10 @@ class Ui_JsonTab(object):
 
         self.verticalLayout.addWidget(self.searchEdit)
 
-        self.breadcrumbHost = QWidget(JsonTab)
-        self.breadcrumbHost.setObjectName(u"breadcrumbHost")
-
-        self.verticalLayout.addWidget(self.breadcrumbHost)
-
         self.treeView = JsonTreeView(JsonTab)
         self.treeView.setObjectName(u"treeView")
 
         self.verticalLayout.addWidget(self.treeView)
-
-        self.parentBarHost = QWidget(JsonTab)
-        self.parentBarHost.setObjectName(u"parentBarHost")
-
-        self.verticalLayout.addWidget(self.parentBarHost)
 
 
         self.retranslateUi(JsonTab)

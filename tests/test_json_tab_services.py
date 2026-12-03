@@ -10,16 +10,12 @@ class _Host:
     def __init__(self) -> None:
         self.refresh_calls = 0
         self.status_messages: list[tuple[str, int]] = []
-        self.permanent_messages: list[str] = []
 
     def refresh_actions(self) -> None:
         self.refresh_calls += 1
 
     def show_status_message(self, message: str, timeout_ms: int = 0) -> None:
         self.status_messages.append((message, timeout_ms))
-
-    def show_permanent_message(self, message: str) -> None:
-        self.permanent_messages.append(message)
 
 
 def test_json_tab_accepts_service_bundle_and_uses_ui_layout(qtbot):
@@ -44,7 +40,7 @@ def test_json_tab_accepts_service_bundle_and_uses_ui_layout(qtbot):
 
     foo_index = tab.model.index(0, 0, QModelIndex())
     tab.view.setCurrentIndex(tab.view_controller.source_to_view(foo_index))
-    assert host.permanent_messages[-1] == "$.foo  (string, 3 chars)"
+    assert tab.view_state.breadcrumb.hint_text() == "(string, 3 chars)"
 
     before = host.refresh_calls
     tab.refresh_actions()

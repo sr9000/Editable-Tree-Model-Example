@@ -48,7 +48,6 @@ def bootstrap(
     *,
     update_actions_callback: Callable[[], None] | None,
     status_message_callback: Callable[[str, int], None] | None,
-    permanent_message_callback: Callable[[str], None] | None,
     data: Any,
     file_path: str | None,
     show_root: bool,
@@ -70,7 +69,6 @@ def bootstrap(
     resolved_services = services or build_legacy_json_tab_services(
         update_actions_callback=update_actions_callback,
         status_message_callback=status_message_callback,
-        permanent_message_callback=permanent_message_callback,
         theme=theme,
         icon_provider=icon_provider,
     )

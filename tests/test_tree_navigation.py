@@ -6,6 +6,8 @@ from PySide6.QtCore import QEvent, QItemSelectionModel, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QAbstractItemView, QApplication
 
+from documents.controllers import navigation as navigation_module
+from documents.controllers.navigation_paths import KeyStep
 from documents.tab import JsonTab
 
 
@@ -314,3 +316,166 @@ def test_key_event_handlers_consume_structural_keys(qtbot):
     event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)
     assert tab.navigation.handle_event_filter(tab.view.viewport(), event) is True
     assert _path(tab) == (1,)
+
+
+_COMPARISON_DATA = {
+    "a": {
+        "b": {"c": {"d": 1}, "x": {"d": 7}},
+        "e": {"c": {}},
+        "f": {"c": {"d": 2}},
+    },
+    "z": {"b": {"c": {"d": 3}}},
+}
+
+
+def test_parent_node_jump_remembers_full_path_across_siblings(qtbot):
+    tab = _make_tab(qtbot, copy.deepcopy(_COMPARISON_DATA))
+    _select(tab, 0, 0, 0, 0)
+
+    assert tab.navigation.go_to_segment_sibling((0, 0), 1)
+    assert _path(tab) == (0, 1, 0)
+    assert tab.navigation._comparison.steps == (KeyStep("c"), KeyStep("d"))
+
+    assert tab.navigation.go_to_segment_sibling((0, 1), 1)
+    assert _path(tab) == (0, 2, 0, 0)
+
+
+def test_parent_node_jump_rebases_when_level_changes(qtbot):
+    tab = _make_tab(
+        qtbot,
+        {
+            "a": {"b": {"c": {"d": 1}}, "e": {"c": {"d": 2}}},
+            "z": {"e": {"c": {"d": 3}}},
+        },
+    )
+    _select(tab, 0, 0, 0, 0)
+
+    assert tab.navigation.go_to_segment_sibling((0, 0), 1)
+    assert _path(tab) == (0, 1, 0, 0)
+
+    assert tab.navigation.go_to_segment_sibling((0,), 1)
+    assert _path(tab) == (1, 0, 0, 0)
+
+
+def test_go_to_this_node_and_tree_selection_clear_comparison(qtbot):
+    tab = _make_tab(qtbot, copy.deepcopy(_COMPARISON_DATA))
+    _select(tab, 0, 0, 0, 0)
+    assert tab.navigation.go_to_segment_sibling((0, 0), 1)
+    assert tab.navigation._comparison is not None
+
+    assert tab.navigation.activate_breadcrumb_path((0,))
+    assert _path(tab) == (0,)
+    assert tab.navigation._comparison is None
+
+    _select(tab, 0, 0, 0, 0)
+    assert tab.navigation.go_to_segment_sibling((0, 0), 1)
+    assert tab.navigation._comparison is not None
+    _select(tab, 1)
+    assert tab.navigation._comparison is None
+
+
+def test_sibling_picker_uses_remembered_path(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, copy.deepcopy(_COMPARISON_DATA))
+    _select(tab, 0, 0, 0, 0)
+    assert tab.navigation.go_to_segment_sibling((0, 0), 1)
+    assert _path(tab) == (0, 1, 0)
+
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda parent, names, initial_selection=None: "f",
+    )
+    assert tab.navigation.go_to_segment_sibling_picker((0, 1))
+    assert _path(tab) == (0, 2, 0, 0)
+
+
+def test_go_to_child_replaces_first_remembered_step(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, copy.deepcopy(_COMPARISON_DATA))
+    _select(tab, 0, 0, 0, 0)
+    assert tab.navigation.go_to_segment_sibling((0, 0), 1)
+    assert _path(tab) == (0, 1, 0)
+
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda parent, names, initial_selection=None: "x",
+    )
+    assert tab.navigation.go_to_segment_child((0, 0))
+    assert _path(tab) == (0, 0, 1, 0)
+    assert tab.navigation._comparison.steps == (KeyStep("x"), KeyStep("d"))
+
+
+def _press(tab, key, modifiers=Qt.KeyboardModifier.NoModifier) -> bool:
+    event = QKeyEvent(QEvent.Type.KeyPress, key, modifiers)
+    return tab.navigation.handle_event_filter(tab.view.viewport(), event)
+
+
+def test_keyboard_parent_mode_enters_and_switches_siblings(qtbot):
+    tab = _make_tab(qtbot, {"a": {"b": 1}, "c": {"d": 2}})
+    _select(tab, 0, 0)
+
+    assert _press(tab, Qt.Key.Key_Left, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+    assert tab.navigation.active_parent_depth == 1
+    assert tab.view_state.breadcrumb.active_labels() == ["a"]
+
+    assert _press(tab, Qt.Key.Key_Down)
+    assert _path(tab) == (1,)
+    assert tab.view_state.breadcrumb.active_labels() == ["c"]
+
+    assert _press(tab, Qt.Key.Key_Up)
+    assert _path(tab) == (0, 0)
+    assert tab.view_state.breadcrumb.active_labels() == ["a"]
+
+
+def test_keyboard_parent_mode_moves_levels_and_escape_exits(qtbot):
+    tab = _make_tab(qtbot, {"a": {"b": 1}})
+    _select(tab, 0, 0)
+    ctrl_alt = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
+
+    assert _press(tab, Qt.Key.Key_Left, ctrl_alt)
+    assert tab.navigation.active_parent_depth == 1
+    assert _press(tab, Qt.Key.Key_Left, ctrl_alt)
+    assert tab.navigation.active_parent_depth == 0
+    assert tab.view_state.breadcrumb.active_labels() == ["$"]
+    assert _press(tab, Qt.Key.Key_Right, ctrl_alt)
+    assert tab.navigation.active_parent_depth == 1
+
+    assert _press(tab, Qt.Key.Key_Escape)
+    assert tab.navigation.active_parent_depth is None
+    assert tab.view_state.breadcrumb.active_labels() == []
+
+
+def test_keyboard_parent_mode_allows_current_node_as_parent(qtbot):
+    tab = _make_tab(qtbot, {"a": {"b": 1}})
+    _select(tab, 0, 0)
+    ctrl_alt = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
+
+    assert _press(tab, Qt.Key.Key_Right, ctrl_alt)
+    assert tab.navigation.active_parent_depth == 2
+    assert tab.view_state.breadcrumb.active_labels() == ["b"]
+
+    # No sibling at the current level: no bubbling and no row movement.
+    assert _press(tab, Qt.Key.Key_Down)
+    assert _path(tab) == (0, 0)
+
+
+def test_keyboard_parent_mode_is_blocked_while_filtering(qtbot):
+    statuses: list[str] = []
+    tab = _make_tab(qtbot, {"a": 1, "b": 2}, statuses=statuses)
+    _select(tab, 0)
+    tab.search_edit.setText("a")
+    tab.view_controller.apply_filter()
+    QApplication.processEvents()
+
+    assert tab.navigation.enter_parent_mode(toward_root=True) is False
+    assert tab.navigation.active_parent_depth is None
+    assert "Clear filter to navigate" in statuses
+
+
+def test_other_navigation_exits_parent_mode(qtbot):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2})
+    _select(tab, 0)
+    assert tab.navigation.enter_parent_mode(toward_root=True)
+
+    assert tab.navigation.go_next_sibling()
+    assert tab.navigation.active_parent_depth is None

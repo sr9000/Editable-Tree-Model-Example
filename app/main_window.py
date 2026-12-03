@@ -9,9 +9,11 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFontDialog,
+    QFrame,
     QMainWindow,
     QMenu,
     QMessageBox,
+    QStackedWidget,
     QTreeView,
     QUndoView,
 )
@@ -84,6 +86,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         super().__init__(parent)
         self.setupUi(self)
         self.setAcceptDrops(True)
+        self._status_breadcrumb_stack = QStackedWidget(self)
+        self._status_breadcrumb_stack.setObjectName("statusBreadcrumbStack")
+        self._status_breadcrumb_stack.setFrameShape(QFrame.Shape.NoFrame)
+        self.statusBar.addWidget(self._status_breadcrumb_stack, 1)
         self._history_dialog: QDialog | None = None
         self._history_view: QUndoView | None = None
         self._bound_undo_tab: Document | None = None

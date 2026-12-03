@@ -8,6 +8,16 @@ from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QAbstractItemView
 
 from documents.controllers.navigation_history import NavigationHistory
+from documents.controllers.navigation_paths import (
+    ComparisonPath,
+    IndexStep,
+    PathStep,
+    apply_steps,
+    first_step_child_row,
+    item_at,
+    relative_steps,
+    step_for_child,
+)
 from documents.widgets.child_picker import prompt_child_index, prompt_child_name
 from tree.types import JsonType
 
@@ -47,6 +57,9 @@ class JsonTabNavigationController:
         self._run_direction: str | None = None
         self._run_parent_path: tuple[int, ...] | None = None
         self._run_last_path: tuple[int, ...] | None = None
+        self._comparison: ComparisonPath | None = None
+        self._parent_mode_depth: int | None = None
+        self._preserve_state = False
         self._attached = False
 
     # ------------------------------------------------------------------
@@ -71,18 +84,21 @@ class JsonTabNavigationController:
 
     def on_current_changed(self, current: QModelIndex | None, previous: QModelIndex | None) -> None:
         _ = current, previous
+        if not self._preserve_state:
+            self.exit_parent_mode(refresh=False)
+            self._comparison = None
         view_state = self._tab.view_state
         if view_state is None:
             return
         breadcrumb = view_state.breadcrumb
         if breadcrumb is not None:
+            breadcrumb.set_active_depth(self._parent_mode_depth, rebuild=False)
             breadcrumb.refresh_from_current()
-        parent_bar = view_state.parent_bar
-        if parent_bar is not None:
-            parent_bar.refresh_from_current()
 
     def on_view_clicked(self, _index: QModelIndex) -> None:
         self.finish_run()
+        self.exit_parent_mode()
+        self._comparison = None
         self.record_current_path()
 
     def _on_model_reset(self) -> None:
@@ -228,17 +244,241 @@ class JsonTabNavigationController:
             self._clear_filter()
         return self.select_path(path)
 
-    def activate_breadcrumb_path(self, path: tuple[int, ...]) -> bool:
-        if self.filter_active:
-            self._status("Clear filter to navigate")
+    def _select_preserving_state(self, path: tuple[int, ...]) -> bool:
+        """Select *path* without clearing the comparison path or parent mode."""
+        self._preserve_state = True
+        try:
+            return self.select_path(path)
+        finally:
+            self._preserve_state = False
+
+    def _comparison_steps_for(self, anchor_depth: int) -> tuple[PathStep, ...]:
+        """Return remembered steps for *anchor_depth*, re-basing when needed."""
+        current = self.current_path()
+        if current is None:
+            return ()
+        anchor_depth = max(0, min(int(anchor_depth), len(current)))
+        comparison = self._comparison
+        if comparison is not None and comparison.anchor_depth == anchor_depth:
+            return comparison.steps
+        steps = relative_steps(self._tab, current[:anchor_depth], current)
+        self._comparison = ComparisonPath(anchor_depth, steps)
+        return steps
+
+    def _refresh_active_segment(self) -> None:
+        view_state = self._tab.view_state
+        if view_state is None:
+            return
+        breadcrumb = view_state.breadcrumb
+        if breadcrumb is not None:
+            breadcrumb.set_active_depth(self._parent_mode_depth)
+
+    def _reset_navigation_context(self) -> None:
+        """Leave parent mode and forget any remembered comparison path."""
+        had_mode = self._parent_mode_depth is not None
+        self._parent_mode_depth = None
+        self._comparison = None
+        if had_mode:
+            self._refresh_active_segment()
+
+    def exit_parent_mode(self, *, refresh: bool = True) -> None:
+        if self._parent_mode_depth is None:
+            return
+        self._parent_mode_depth = None
+        self._comparison = None
+        if refresh:
+            self._refresh_active_segment()
+
+    @property
+    def parent_mode_active(self) -> bool:
+        return self._parent_mode_depth is not None
+
+    @property
+    def active_parent_depth(self) -> int | None:
+        return self._parent_mode_depth
+
+    def enter_parent_mode(self, *, toward_root: bool) -> bool:
+        """Enter or move the keyboard parent mode."""
+        if not self._structural_allowed():
             return False
+        path = self.current_path()
+        if path is None:
+            return False
+        if self._parent_mode_depth is None:
+            depth = len(path) - 1 if toward_root else len(path)
+        else:
+            depth = self._parent_mode_depth + (-1 if toward_root else 1)
+        self._set_parent_mode_depth(depth)
+        return True
+
+    def _set_parent_mode_depth(self, depth: int) -> None:
+        path = self.current_path()
+        if path is None:
+            self._reset_navigation_context()
+            return
+        depth = max(0, min(int(depth), len(path)))
+        self._parent_mode_depth = depth
+        self._comparison = ComparisonPath(
+            depth,
+            relative_steps(self._tab, path[:depth], path),
+        )
+        self._refresh_active_segment()
+
+    def navigate_active_parent_sibling(self, *, delta: int) -> bool:
+        """Move the active parent to its previous or next sibling."""
+        depth = self._parent_mode_depth
+        path = self.current_path()
+        if depth is None or path is None:
+            return False
+        depth = min(depth, len(path))
+        anchor = path[:depth]
+        target = self.sibling_path(anchor, delta)
+        if target is None:
+            return False
+        steps = self._comparison_steps_for(depth)
+        applied = apply_steps(self._tab, target, steps)
+        self._comparison = ComparisonPath(depth, steps)
+        return self._select_preserving_state(applied)
+
+    # ------------------------------------------------------------------
+    # Parent-nodes segment actions
+    # ------------------------------------------------------------------
+    def sibling_path(self, path: tuple[int, ...], delta: int) -> tuple[int, ...] | None:
+        """Return the immediate sibling of *path*, without bubbling."""
+        path = tuple(path)
+        if not path:
+            return None
+        row0 = self._row0(self._tab.view_controller.index_from_path(path))
+        if not row0.isValid():
+            return None
+        parent = row0.parent()
+        target_row = row0.row() + int(delta)
+        if target_row < 0 or target_row >= self._tab.model.rowCount(parent):
+            return None
+        return path[:-1] + (target_row,)
+
+    def sibling_label(self, path: tuple[int, ...], delta: int) -> str | None:
+        target = self.sibling_path(path, delta)
+        if target is None:
+            return None
+        return self._label_for_path(target)
+
+    def _label_for_path(self, path: tuple[int, ...]) -> str | None:
+        item = item_at(self._tab, path)
+        if item is None:
+            return None
+        parent = item.parent_item
+        if parent is not None and parent.json_type is JsonType.ARRAY:
+            return f"[{item.row()}]"
+        return str(item.name)
+
+    def segment_parent_path(self, path: tuple[int, ...]) -> tuple[int, ...] | None:
+        path = tuple(path)
+        return path[:-1] if path else None
+
+    def segment_has_children(self, path: tuple[int, ...]) -> bool:
+        item = item_at(self._tab, path)
+        if item is None or item.json_type not in (JsonType.OBJECT, JsonType.ARRAY):
+            return False
+        return item.child_count() > 0
+
+    def activate_breadcrumb_path(self, path: tuple[int, ...]) -> bool:
+        """Go To This Node: select the segment and drop the child suffix."""
+        if not self._structural_allowed():
+            return False
+        self._reset_navigation_context()
         return self.select_path(path)
 
-    def activate_parent_level_path(self, path: tuple[int, ...]) -> bool:
-        if self.filter_active:
-            self._status("Clear filter to navigate")
+    def go_to_segment_sibling(self, path: tuple[int, ...], delta: int) -> bool:
+        """Switch the segment to its previous/next sibling, preserving the path."""
+        if not self._structural_allowed():
             return False
-        return self.select_path(path, expand=False)
+        path = tuple(path)
+        target = self.sibling_path(path, delta)
+        if target is None:
+            return False
+        depth = len(path)
+        steps = self._comparison_steps_for(depth)
+        applied = apply_steps(self._tab, target, steps)
+        self._comparison = ComparisonPath(depth, steps)
+        return self._select_preserving_state(applied)
+
+    def go_to_segment_sibling_picker(self, path: tuple[int, ...]) -> bool:
+        """Pick a sibling of *path* from its parent, then preserve the path."""
+        if not self._structural_allowed():
+            return False
+        path = tuple(path)
+        if not path:
+            return False
+        parent_path = path[:-1]
+        parent_item = item_at(self._tab, parent_path)
+        if parent_item is None or parent_item.json_type not in (JsonType.OBJECT, JsonType.ARRAY):
+            return False
+        chosen = self._prompt_child_row(parent_item, initial_row=path[-1])
+        if chosen is None:
+            return False
+        depth = len(path)
+        steps = self._comparison_steps_for(depth)
+        target = parent_path + (chosen,)
+        applied = apply_steps(self._tab, target, steps)
+        self._comparison = ComparisonPath(depth, steps)
+        return self._select_preserving_state(applied)
+
+    def go_to_segment_child(self, path: tuple[int, ...]) -> bool:
+        """Pick a child of *path*, replacing the first remembered step."""
+        if not self._structural_allowed():
+            return False
+        path = tuple(path)
+        item = item_at(self._tab, path)
+        if item is None or item.json_type not in (JsonType.OBJECT, JsonType.ARRAY):
+            self._status("No children to go to")
+            return False
+        if item.child_count() <= 0:
+            self._status("No children to go to")
+            return False
+
+        depth = len(path)
+        comparison = self._comparison
+        steps: tuple[PathStep, ...] = ()
+        if comparison is not None and comparison.anchor_depth == depth:
+            steps = comparison.steps
+        initial_step = steps[0] if steps else None
+        chosen = self._prompt_child_row(
+            item,
+            initial_row=first_step_child_row(item, initial_step),
+        )
+        if chosen is None:
+            return False
+        child = item.child(chosen)
+        if child is None:
+            return False
+        chosen_step = step_for_child(child)
+        remaining = tuple(steps[1:]) if steps else ()
+        applied = apply_steps(self._tab, path + (chosen,), remaining)
+        self._comparison = ComparisonPath(depth, (chosen_step, *remaining))
+        return self._select_preserving_state(applied)
+
+    def _prompt_child_row(self, item, *, initial_row: int | None = None) -> int | None:
+        parent = self._tab.view
+        if item.json_type is JsonType.OBJECT:
+            names = [str(child.name) for child in item.child_items]
+            initial = None
+            if initial_row is not None and 0 <= initial_row < len(names):
+                initial = names[initial_row]
+            selected = prompt_child_name(parent, names, initial_selection=initial)
+            if selected is None:
+                return None
+            return next((row for row, name in enumerate(names) if name == selected), None)
+        if item.json_type is JsonType.ARRAY:
+            count = item.child_count()
+            initial = initial_row if initial_row is not None and 0 <= initial_row < count else None
+            return prompt_child_index(
+                parent,
+                count,
+                label_for_index=lambda index: self._child_preview(item, index),
+                initial_index=initial,
+            )
+        return None
 
     # ------------------------------------------------------------------
     # Sibling / parent navigation
@@ -246,6 +486,7 @@ class JsonTabNavigationController:
     def go_next_sibling(self) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         row0 = self.current_source_row()
         if not row0.isValid():
             return False
@@ -258,6 +499,7 @@ class JsonTabNavigationController:
     def go_previous_sibling(self) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         row0 = self.current_source_row()
         if not row0.isValid():
             return False
@@ -297,6 +539,7 @@ class JsonTabNavigationController:
     def go_to_parent(self) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         path = self.current_path()
         if path is None or not path:
             return False
@@ -311,6 +554,7 @@ class JsonTabNavigationController:
     def _go_parent_boundary(self, *, last: bool) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         path = self.current_path()
         if path is None or not path:
             return False
@@ -397,6 +641,7 @@ class JsonTabNavigationController:
         self._run_last_path = None
 
     def jump_ten_rows(self, *, up: bool) -> bool:
+        self._reset_navigation_context()
         self.finish_run()
         origin = self.current_source_row()
         moved = self._move_visible(up=up, steps=10)
@@ -408,6 +653,7 @@ class JsonTabNavigationController:
     def history_back(self) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         self.finish_run()
         while self.history.can_back:
             path = self.history.back()
@@ -420,6 +666,7 @@ class JsonTabNavigationController:
     def history_forward(self) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         self.finish_run()
         while self.history.can_forward:
             path = self.history.forward()
@@ -435,6 +682,7 @@ class JsonTabNavigationController:
     def go_to_child(self) -> bool:
         if not self._structural_allowed():
             return False
+        self._reset_navigation_context()
         row0 = self.current_source_row()
         if not row0.isValid():
             return False
@@ -449,25 +697,9 @@ class JsonTabNavigationController:
             return False
 
         path = self._tab.view_controller.index_path(row0)
-        parent = self._tab.view
-        if item.json_type is JsonType.OBJECT:
-            names = [str(child.name) for child in item.child_items]
-            selected = prompt_child_name(parent, names)
-            if selected is None:
-                return False
-            child_row = next((i for i, child in enumerate(item.child_items) if str(child.name) == selected), None)
-            if child_row is None:
-                self._status(f"No child named {selected!r}")
-                return False
-        else:
-            target_index = prompt_child_index(
-                parent,
-                child_count,
-                label_for_index=lambda index: self._child_preview(item, index),
-            )
-            if target_index is None:
-                return False
-            child_row = target_index
+        child_row = self._prompt_child_row(item)
+        if child_row is None:
+            return False
         return self.select_path(path + (child_row,))
 
     @staticmethod
@@ -496,6 +728,11 @@ class JsonTabNavigationController:
         key_event = event
         key = key_event.key()
         modifiers = key_event.modifiers()
+        if key == Qt.Key.Key_Escape and modifiers == Qt.KeyboardModifier.NoModifier:
+            if self._parent_mode_depth is not None:
+                self.exit_parent_mode()
+                return True
+            return False
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._edit_name_or_value_from_enter()
             return True
@@ -557,6 +794,14 @@ class JsonTabNavigationController:
                 self.history_forward()
                 return True
             return False
+        if modifiers == (ctrl | alt):
+            if key == Qt.Key.Key_Left:
+                self.enter_parent_mode(toward_root=True)
+                return True
+            if key == Qt.Key.Key_Right:
+                self.enter_parent_mode(toward_root=False)
+                return True
+            return False
         if modifiers == (ctrl | shift):
             if key == Qt.Key.Key_Home:
                 self.go_first_sibling()
@@ -598,6 +843,7 @@ class JsonTabNavigationController:
             return False
 
         if key in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown):
+            self._reset_navigation_context()
             self.finish_run()
             origin = self.current_source_row()
             moved = self._move_visible(up=key == Qt.Key.Key_PageUp, steps=1)
@@ -611,8 +857,13 @@ class JsonTabNavigationController:
             return False
 
         if navigation_key in (NavigationKey.UP, NavigationKey.DOWN):
+            if self._parent_mode_depth is not None:
+                delta = -1 if navigation_key is NavigationKey.UP else 1
+                self.navigate_active_parent_sibling(delta=delta)
+                return True
             return self._handle_smart_row_move(navigation_key)
 
+        self._reset_navigation_context()
         target = QModelIndex(current)
         if navigation_key is NavigationKey.LEFT:
             target = current.siblingAtColumn(max(0, current.column() - 1))
@@ -627,6 +878,7 @@ class JsonTabNavigationController:
         return True
 
     def _handle_smart_row_move(self, navigation_key: NavigationKey) -> bool:
+        self._reset_navigation_context()
         origin = self.current_source_row()
         if not origin.isValid():
             return True

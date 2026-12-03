@@ -4,16 +4,14 @@ from typing import Any
 
 from PySide6.QtCore import QModelIndex, QPersistentModelIndex, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QAbstractItemView, QMessageBox, QVBoxLayout
+from PySide6.QtWidgets import QAbstractItemView, QMessageBox
 
 from delegates.edit_context import DefaultEditContext, EditResult
 from delegates.name_delegate import NameDelegate
 from delegates.type_delegate import JsonTypeDelegate
 from delegates.value import ValueDelegate
-from documents.controllers.status import on_current_changed
 from documents.states.editing_controller import TreeAction
 from documents.widgets.breadcrumb_bar import BreadcrumbBar
-from documents.widgets.parent_level_bar import ParentLevelBar
 from tree.filter_proxy import TreeFilterProxy
 from tree.model import JsonTreeModel
 from tree_actions.context_menu import show_context_menu
@@ -98,28 +96,16 @@ class JsonTabEditContext(DefaultEditContext):
         return answer == QMessageBox.StandardButton.Yes
 
 
-def _install_bar(host, bar) -> None:
-    layout = host.layout()
-    if layout is None:
-        layout = QVBoxLayout(host)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-    layout.addWidget(bar)
-
-
 def init_layout(tab: "JsonTab") -> None:
     tab.view_state.ui = Ui_JsonTab()
     tab.view_state.ui.setupUi(tab)
     tab.view_state.search_edit = tab.view_state.ui.searchEdit
     tab.view_state.view = tab.view_state.ui.treeView
 
-    tab.view_state.breadcrumb = BreadcrumbBar(tab, tab.view_state.ui.breadcrumbHost)
-    _install_bar(tab.view_state.ui.breadcrumbHost, tab.view_state.breadcrumb)
-    tab.view_state.parent_bar = ParentLevelBar(tab, tab.view_state.ui.parentBarHost)
-    _install_bar(tab.view_state.ui.parentBarHost, tab.view_state.parent_bar)
-
+    # Owned by the tab until the main window installs it in the status-bar
+    # stack for the active tab.
+    tab.view_state.breadcrumb = BreadcrumbBar(tab)
     tab.view_state.breadcrumb.pathActivated.connect(tab._navigation.activate_breadcrumb_path)
-    tab.view_state.parent_bar.siblingActivated.connect(tab._navigation.activate_parent_level_path)
 
     tab.view_state.view.setUniformRowHeights(True)
     tab.view_state.view.setAlternatingRowColors(True)
@@ -180,9 +166,6 @@ def init_delegates_and_connections(tab: "JsonTab") -> None:
         tab.refresh_actions()
 
     tab.view_state.view.selectionModel().selectionChanged.connect(_refresh_actions)
-    tab.view_state.view.selectionModel().currentChanged.connect(
-        lambda current, previous: on_current_changed(tab, current, previous)
-    )
     tab.model.typeChanged.connect(tab.editing.inline.on_type_changed)
     tab.view_state.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     tab.view_state.view.customContextMenuRequested.connect(functools.partial(show_context_menu, tab.view_state.view))

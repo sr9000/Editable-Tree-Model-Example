@@ -20,7 +20,7 @@ Model".
 | **Document/Tab**    | `documents/tab.py` (JsonTab — thin facade / routing surface)                                                    |
 | **Tab Composition** | `documents/composition/` (bootstrap, setup, factory, dependencies, marker, demo_data)                           |
 | **Tab Controllers** | `documents/controllers/` (appearance, navigation + navigation_history, editability, validation, history, view, status, number_types) |
-| **Tab Widgets**     | `documents/widgets/` (breadcrumb bar, parent-level bar, child pickers)                                          |
+| **Tab Widgets**     | `documents/widgets/` (parent-nodes bar, child pickers)                                                          |
 | **Tab States**      | `documents/states/` (io_controller, view_state, editing_controller + editing/)                                  |
 | **Document Seams**  | `documents/seams/mutation_gateway.py`, `documents/seams/document_protocol.py`                                   |
 | **Tree Data Model** | `tree/model.py`, `tree/item.py`, `tree/filter_proxy.py`                                                         |

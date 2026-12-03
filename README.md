@@ -231,9 +231,17 @@ prefix list, use **File ▸ Secret word prefixes…**.
   the current parent.
 - `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
   time, including inside a filtered view.
-- The breadcrumb above the tree and the parent-level strip below it are
-  clickable. Structural jumps are disabled while the filter contains
-  text; Up/Down, PgUp/PgDn and the ten-row jumps still work there.
+- The parent-nodes line in the status bar is clickable. Its segment menu
+  offers Go To This Node, Go To Prev/Next, Go To Sibling and Go To Child.
+  Parent-node jumps remember the path below the segment — object levels
+  match by key name and array levels by index — so a branch can be compared
+  under different parents. Go To This Node and any other selection clear
+  that remembered path.
+- `Ctrl+Alt+←` / `Ctrl+Alt+→` move the active parent one level toward the
+  root or the current node. While that mode is active, plain `↑` / `↓`
+  switch the active parent to its previous / next sibling; `Esc` exits.
+- Structural jumps are disabled while the filter contains text; Up/Down,
+  PgUp/PgDn and the ten-row jumps still work there.
 
 ### Choose a type from the keyboard
 
@@ -274,6 +282,8 @@ Overwrite to save your edits over disk, or Cancel.
 | `Alt+←` / `Alt+→`              | Navigation history back / forward                            |
 | `Ctrl+Shift+Home` / `Ctrl+Shift+End` | First / last sibling of the current parent              |
 | `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` | Up / down ten visible rows                           |
+| `Ctrl+Alt+←` / `Ctrl+Alt+→`    | Parent mode: active parent up / down a level                 |
+| `↑` / `↓` in parent mode       | Previous / next sibling of the active parent                 |
 | `t` / `Shift+T`                | Basic type menu / full type selector                         |
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move selection up / down                                    |
 | `Ctrl+Alt+↑` / `Ctrl+Alt+↓`    | Promote selection out of its parent                          |

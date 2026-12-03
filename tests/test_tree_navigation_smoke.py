@@ -28,6 +28,63 @@ def _visible_combos(tab: JsonTab) -> list[QComboBox]:
     return [combo for combo in tab.view.findChildren(QComboBox) if combo.parent() is tab.view.viewport()]
 
 
+def test_status_breadcrumb_stack_tracks_tabs(qtbot):
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    win.show()
+    try:
+        first = win._add_tab(data={"a": 1}, file_path="/tmp/opencode/first.json")
+        second = win._add_tab(data={"b": 2}, file_path="/tmp/opencode/second.json")
+        stack = win._status_breadcrumb_stack
+        QApplication.processEvents()
+
+        assert stack.currentWidget() is second.view_state.breadcrumb
+        win.tabWidget.setCurrentIndex(win.tabWidget.indexOf(first))
+        QApplication.processEvents()
+        assert stack.currentWidget() is first.view_state.breadcrumb
+
+        first.undo_stack.setClean()
+        win._tab_lifecycle.close_tab(win.tabWidget.indexOf(first))
+        QApplication.processEvents()
+        assert stack.indexOf(first.view_state.breadcrumb) == -1
+        assert stack.currentWidget() is second.view_state.breadcrumb
+    finally:
+        for index in reversed(range(win.tabWidget.count())):
+            tab = win.tabWidget.widget(index)
+            if isinstance(tab, JsonTab):
+                tab.undo_stack.setClean()
+        win.close()
+        win.deleteLater()
+        QApplication.processEvents()
+
+
+def test_status_message_temporarily_hides_breadcrumb_stack(qtbot):
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    win.show()
+    try:
+        tab = win._add_tab(data={"a": 1}, file_path="/tmp/opencode/hint.json")
+        stack = win._status_breadcrumb_stack
+        QApplication.processEvents()
+        assert stack.currentWidget() is tab.view_state.breadcrumb
+        assert stack.isVisible()
+
+        win.statusBar.showMessage("working", 5000)
+        QApplication.processEvents()
+        assert not stack.isVisible()
+
+        win.statusBar.clearMessage()
+        QApplication.processEvents()
+        assert stack.isVisible()
+    finally:
+        tab = win._current_tab()
+        if tab is not None:
+            tab.undo_stack.setClean()
+        win.close()
+        win.deleteLater()
+        QApplication.processEvents()
+
+
 def test_offscreen_navigation_structure_and_type_smoke(qtbot, monkeypatch):
     win = MainWindow(yaml_filename="")
     qtbot.addWidget(win)
@@ -39,6 +96,7 @@ def test_offscreen_navigation_structure_and_type_smoke(qtbot, monkeypatch):
         assert tab is not None
         tab.view.expandAll()
         QApplication.processEvents()
+        assert win._status_breadcrumb_stack.currentWidget() is tab.view_state.breadcrumb
 
         # Sibling walk, parent, child picker.
         _select(tab, 1)
@@ -47,7 +105,11 @@ def test_offscreen_navigation_structure_and_type_smoke(qtbot, monkeypatch):
         _select(tab, 0, 0)
         assert tab.navigation.go_to_parent()
         assert _path(tab) == (0,)
-        monkeypatch.setattr(navigation_module, "prompt_child_name", lambda parent, names: "y")
+        monkeypatch.setattr(
+            navigation_module,
+            "prompt_child_name",
+            lambda parent, names, initial_selection=None: "y",
+        )
         assert tab.navigation.go_to_child()
         assert _path(tab) == (0, 1)
 
@@ -67,14 +129,13 @@ def test_offscreen_navigation_structure_and_type_smoke(qtbot, monkeypatch):
         assert tab.navigation.history_forward()
         assert _path(tab) == before_back
 
-        # Breadcrumb and parent-level strip clicks.
+        # Breadcrumb click and parent-nodes segment jump.
         _select(tab, 0, 0)
         tab.view_state.breadcrumb.pathActivated.emit((0,))
         QApplication.processEvents()
         assert _path(tab) == (0,)
         _select(tab, 0, 0)
-        tab.view_state.parent_bar.siblingActivated.emit((1,))
-        QApplication.processEvents()
+        assert tab.navigation.go_to_segment_sibling((0,), 1)
         assert _path(tab) == (1,)
 
         # Application Navigation menu actions.

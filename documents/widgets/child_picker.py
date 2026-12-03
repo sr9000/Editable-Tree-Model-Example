@@ -4,18 +4,34 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, QStringListModel, Qt
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QLineEdit, QListView, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtCore import QSortFilterProxyModel, QStringListModel, Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QLineEdit,
+    QListView,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 
 class ObjectChildPickerDialog(QDialog):
     """Filterable list of an object's direct child names."""
 
-    def __init__(self, parent: QWidget | None, names: Sequence[str]) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None,
+        names: Sequence[str],
+        initial_selection: str | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Go to Child")
         self.setModal(True)
         self._names = list(names)
+        self._initial_selection = initial_selection
 
         self._filter_edit = QLineEdit(self)
         self._filter_edit.setPlaceholderText("Filter keys")
@@ -50,6 +66,18 @@ class ObjectChildPickerDialog(QDialog):
 
     def _on_filter_changed(self, text: str) -> None:
         self._proxy.setFilterFixedString(text)
+        if not text and self._initial_selection is not None:
+            try:
+                row = self._names.index(self._initial_selection)
+            except ValueError:
+                row = -1
+            if row >= 0:
+                source = self._model.index(row, 0)
+                index = self._proxy.mapFromSource(source)
+                if index.isValid():
+                    self._list_view.setCurrentIndex(index)
+                    self._list_view.scrollTo(index, QAbstractItemView.ScrollHint.PositionAtCenter)
+                    return
         if self._proxy.rowCount() > 0:
             self._list_view.setCurrentIndex(self._proxy.index(0, 0))
         else:
@@ -80,6 +108,7 @@ class ArrayChildPickerDialog(QDialog):
         parent: QWidget | None,
         count: int,
         label_for_index: Callable[[int], str] | None = None,
+        initial_index: int | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Go to Child")
@@ -90,7 +119,8 @@ class ArrayChildPickerDialog(QDialog):
         self._spin = QSpinBox(self)
         if self._count > 0:
             self._spin.setRange(0, self._count - 1)
-            self._spin.setValue(0)
+            initial = initial_index if initial_index is not None else 0
+            self._spin.setValue(max(0, min(int(initial), self._count - 1)))
         else:
             self._spin.setRange(0, 0)
             self._spin.setEnabled(False)
@@ -140,8 +170,12 @@ class ArrayChildPickerDialog(QDialog):
         super().accept()
 
 
-def prompt_child_name(parent: QWidget | None, names: Sequence[str]) -> str | None:
-    dialog = ObjectChildPickerDialog(parent, names)
+def prompt_child_name(
+    parent: QWidget | None,
+    names: Sequence[str],
+    initial_selection: str | None = None,
+) -> str | None:
+    dialog = ObjectChildPickerDialog(parent, names, initial_selection=initial_selection)
     try:
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return None
@@ -154,8 +188,14 @@ def prompt_child_index(
     parent: QWidget | None,
     count: int,
     label_for_index: Callable[[int], str] | None = None,
+    initial_index: int | None = None,
 ) -> int | None:
-    dialog = ArrayChildPickerDialog(parent, count, label_for_index=label_for_index)
+    dialog = ArrayChildPickerDialog(
+        parent,
+        count,
+        label_for_index=label_for_index,
+        initial_index=initial_index,
+    )
     try:
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return None

@@ -1,4 +1,4 @@
-"""Root-to-current breadcrumb bar for a document tab."""
+"""Root-to-current parent-nodes line for a document tab."""
 
 from __future__ import annotations
 
@@ -6,9 +6,12 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QFont
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
-from tree.types import JsonType
+from tree.codecs.bytes_codec import decode_bytes
+from tree.item import JsonTreeItem
+from tree.types import TEXT_FAMILY, JsonType, is_binary
+from units import counts, format_bytes
 
 _MAX_LABEL_CHARS = 28
 _LEADING_SEGMENTS = 2
@@ -22,6 +25,32 @@ class BreadcrumbSegment:
     tooltip: str
     current: bool = False
     navigable: bool = True
+    depth: int = 0
+
+
+def size_hint_for_item(item: JsonTreeItem) -> str | None:
+    """Return a short size description for *item*, if it has one."""
+    if item.json_type in TEXT_FAMILY:
+        return f"{counts(len(str(item.value or '')))} chars"
+    if item.json_type is JsonType.ARRAY:
+        return f"{counts(item.child_count())} items"
+    if item.json_type is JsonType.OBJECT:
+        return f"{counts(item.child_count())} keys"
+    if is_binary(item.json_type):
+        try:
+            raw = decode_bytes(str(item.value or ""), item.json_type)
+        except Exception:
+            return None
+        return format_bytes(len(raw))
+    return None
+
+
+def type_size_hint(item: JsonTreeItem) -> str:
+    """Return ``type, size`` (or just ``type``) for the status hint."""
+    size_hint = size_hint_for_item(item)
+    if size_hint:
+        return f"{item.json_type.value}, {size_hint}"
+    return item.json_type.value
 
 
 class BreadcrumbBar(QWidget):
@@ -35,6 +64,9 @@ class BreadcrumbBar(QWidget):
         self._tab = tab
         self._segments: list[BreadcrumbSegment] = []
         self._hidden_segments: list[BreadcrumbSegment] = []
+        self._gaps: list[list[BreadcrumbSegment]] = []
+        self._hint_text = ""
+        self._active_depth: int | None = None
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(4, 1, 4, 1)
         self._layout.setSpacing(2)
@@ -50,10 +82,17 @@ class BreadcrumbBar(QWidget):
         self._rebuild()
         self.setVisible(bool(self._segments))
 
+    def set_active_depth(self, depth: int | None, *, rebuild: bool = True) -> None:
+        """Mark *depth* as the keyboard-mode active parent."""
+        self._active_depth = depth
+        if rebuild and self._segments:
+            self._rebuild()
+
     def _build_segments(self) -> list[BreadcrumbSegment]:
         tab = self._tab
         model = tab.model
         view = tab.view
+        self._hint_text = ""
         if model is None or view is None:
             return []
         current = view.currentIndex()
@@ -78,6 +117,7 @@ class BreadcrumbBar(QWidget):
                 tooltip="$",
                 current=current_item is root_item,
                 navigable=root_path is not None,
+                depth=0,
             )
         )
 
@@ -106,8 +146,10 @@ class BreadcrumbBar(QWidget):
                     path=item_path,
                     tooltip=tooltip,
                     current=depth == len(chain) - 1,
+                    depth=depth + 1,
                 )
             )
+        self._hint_text = f"({type_size_hint(current_item)})"
         return segments
 
     def _clear_layout(self) -> None:
@@ -122,35 +164,56 @@ class BreadcrumbBar(QWidget):
         if not self._segments:
             return
 
-        visible = self._visible_segments()
-        for position, entry in enumerate(visible):
+        for position, entry in enumerate(self._visible_entries()):
             if position:
                 self._layout.addWidget(self._separator())
-            if entry is None:
-                self._layout.addWidget(self._make_overflow_button())
-                continue
-            self._layout.addWidget(self._make_button(entry))
+            if isinstance(entry, list):
+                self._layout.addWidget(self._make_overflow_button(entry))
+            else:
+                self._layout.addWidget(self._make_button(entry))
+        if self._hint_text:
+            hint = QLabel(self._hint_text, self)
+            hint.setProperty("breadcrumbHint", True)
+            hint.setEnabled(False)
+            self._layout.addWidget(hint)
         self._layout.addStretch(1)
 
-    def _visible_segments(self) -> list[BreadcrumbSegment | None]:
+    def _visible_entries(self) -> list[BreadcrumbSegment | list[BreadcrumbSegment]]:
         segments = self._segments
-        if len(segments) <= _LEADING_SEGMENTS + _TRAILING_SEGMENTS:
+        count = len(segments)
+        if count <= _LEADING_SEGMENTS + _TRAILING_SEGMENTS:
             self._hidden_segments = []
+            self._gaps = []
             return list(segments)
-        self._hidden_segments = segments[_LEADING_SEGMENTS : len(segments) - _TRAILING_SEGMENTS]
-        return [
-            *segments[:_LEADING_SEGMENTS],
-            None,
-            *segments[len(segments) - _TRAILING_SEGMENTS :],
-        ]
 
-    def _make_overflow_button(self) -> QToolButton:
+        visible = set(range(_LEADING_SEGMENTS))
+        visible.update(range(count - _TRAILING_SEGMENTS, count))
+        if self._active_depth is not None and 0 <= self._active_depth < count:
+            visible.add(self._active_depth)
+
+        entries: list[BreadcrumbSegment | list[BreadcrumbSegment]] = []
+        hidden: list[BreadcrumbSegment] = []
+        gaps: list[list[BreadcrumbSegment]] = []
+        previous: int | None = None
+        for index in sorted(visible):
+            if previous is not None and index > previous + 1:
+                gap = segments[previous + 1 : index]
+                entries.append(gap)
+                hidden.extend(gap)
+                gaps.append(gap)
+            entries.append(segments[index])
+            previous = index
+        self._hidden_segments = hidden
+        self._gaps = gaps
+        return entries
+
+    def _make_overflow_button(self, hidden: list[BreadcrumbSegment]) -> QToolButton:
         button = QToolButton(self)
         button.setText("…")
-        button.setToolTip(f"{len(self._hidden_segments)} hidden path segments")
+        button.setToolTip(f"{len(hidden)} hidden path segments")
         button.setAutoRaise(True)
         menu = QMenu(button)
-        for segment in self._hidden_segments:
+        for segment in hidden:
             action = menu.addAction(_elide(segment.label, _MAX_LABEL_CHARS))
             action.setToolTip(segment.tooltip)
             if segment.path is not None:
@@ -174,9 +237,12 @@ class BreadcrumbBar(QWidget):
         button.setAutoRaise(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setProperty("breadcrumbCurrent", segment.current)
-        if segment.current:
+        active = self._active_depth is not None and segment.depth == self._active_depth
+        button.setProperty("breadcrumbActive", active)
+        if segment.current or active:
             font = QFont(button.font())
             font.setBold(True)
+            font.setUnderline(active and not segment.current)
             button.setFont(font)
         if segment.navigable and not segment.current and segment.path is not None:
             path = segment.path
@@ -187,20 +253,44 @@ class BreadcrumbBar(QWidget):
         )
         return button
 
-    def _show_segment_menu(self, segment: BreadcrumbSegment, global_position) -> None:
+    def build_segment_menu(self, segment: BreadcrumbSegment) -> QMenu:
+        """Build the segment menu without executing it (used by tests)."""
         menu = QMenu(self)
-        go_to = QAction("Go To", menu)
-        go_to.setEnabled(segment.path is not None)
-        go_to.triggered.connect(lambda _checked=False, s=segment: self.actionRequested.emit("goto", s.path))
+        path = segment.path
+
+        go_to = QAction("Go To This Node", menu)
+        go_to.setEnabled(path is not None)
+        go_to.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("goto", p))
         menu.addAction(go_to)
-        child = QAction("Go to Child", menu)
-        child.setEnabled(segment.path is not None)
-        child.triggered.connect(lambda _checked=False, s=segment: self.actionRequested.emit("child", s.path))
+        menu.addSeparator()
+
+        navigation = self._tab.navigation
+        prev_label = navigation.sibling_label(path, -1) if path is not None else None
+        prev = QAction(f"Go To Prev ({prev_label})" if prev_label else "Go To Prev", menu)
+        prev.setEnabled(prev_label is not None)
+        prev.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("prev", p))
+        menu.addAction(prev)
+
+        next_label = navigation.sibling_label(path, 1) if path is not None else None
+        next_action = QAction(f"Go To Next ({next_label})" if next_label else "Go To Next", menu)
+        next_action.setEnabled(next_label is not None)
+        next_action.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("next", p))
+        menu.addAction(next_action)
+
+        sibling = QAction("Go To Sibling", menu)
+        sibling.setEnabled(path is not None and len(path) > 0)
+        sibling.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("sibling", p))
+        menu.addAction(sibling)
+        menu.addSeparator()
+
+        child = QAction("Go To Child", menu)
+        child.setEnabled(path is not None and navigation.segment_has_children(path))
+        child.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("child", p))
         menu.addAction(child)
-        copy_path = QAction("Copy Path", menu)
-        copy_path.setEnabled(segment.path is not None)
-        copy_path.triggered.connect(lambda _checked=False, s=segment: self.actionRequested.emit("copy", s.path))
-        menu.addAction(copy_path)
+        return menu
+
+    def _show_segment_menu(self, segment: BreadcrumbSegment, global_position) -> None:
+        menu = self.build_segment_menu(segment)
         menu.exec(global_position)
 
     # ------------------------------------------------------------------
@@ -210,27 +300,39 @@ class BreadcrumbBar(QWidget):
     def segments(self) -> list[BreadcrumbSegment]:
         return list(self._segments)
 
+    @property
+    def gaps(self) -> list[list[BreadcrumbSegment]]:
+        return [list(gap) for gap in self._gaps]
+
     def segment_labels(self) -> list[str]:
         return [segment.label for segment in self._segments]
 
     def current_labels(self) -> list[str]:
         return [segment.label for segment in self._segments if segment.current]
 
+    def hint_text(self) -> str:
+        return self._hint_text
+
+    def active_labels(self) -> list[str]:
+        if self._active_depth is None:
+            return []
+        return [segment.label for segment in self._segments if segment.depth == self._active_depth]
+
     def handle_action(self, action: str, path: tuple[int, ...] | None) -> None:
         """Apply a context-menu action from this bar."""
         if path is None:
             return
-        tab = self._tab
+        navigation = self._tab.navigation
         if action == "goto":
-            tab.navigation.go_to_path(path, clear_filter=True)
+            navigation.activate_breadcrumb_path(path)
+        elif action == "prev":
+            navigation.go_to_segment_sibling(path, -1)
+        elif action == "next":
+            navigation.go_to_segment_sibling(path, 1)
+        elif action == "sibling":
+            navigation.go_to_segment_sibling_picker(path)
         elif action == "child":
-            tab.navigation.select_path(path)
-            tab.navigation.go_to_child()
-        elif action == "copy":
-            source = tab.view_controller.index_from_path(path)
-            qualified = tab.view_controller.qualified_name(source)
-            QApplication.clipboard().setText(qualified)
-            tab.show_status(f"Copied {qualified}", 2000)
+            navigation.go_to_segment_child(path)
 
 
 def _elide(text: str, limit: int) -> str:
@@ -239,4 +341,4 @@ def _elide(text: str, limit: int) -> str:
     return text[: limit - 1] + "…"
 
 
-__all__ = ["BreadcrumbBar", "BreadcrumbSegment"]
+__all__ = ["BreadcrumbBar", "BreadcrumbSegment", "size_hint_for_item", "type_size_hint"]
