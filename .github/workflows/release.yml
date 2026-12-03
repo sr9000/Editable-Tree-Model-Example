@@ -33,7 +33,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # Pin the Linux build to the oldest supported glibc, not
+          # ubuntu-latest. PyInstaller bundles system libraries such as
+          # libglib, so building on a newer runner raises the minimum glibc
+          # of the AppImage. ubuntu-22.04 keeps the floor at glibc 2.35 and
+          # the resulting AppImage runs on 22.04, 24.04 and newer.
+          - os: ubuntu-22.04
             artifact_name: linux-x86_64
             asset_ext: AppImage
           - os: windows-latest
@@ -69,6 +74,19 @@ jobs:
             libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
             libxcb-shape0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1 \
             libxcb-xinerama0 libfuse2 file desktop-file-utils
+
+      - name: Verify AppImage glibc baseline
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          version=$(ldd --version | head -1 | grep -oE '[0-9]+\.[0-9]+$')
+          echo "Build glibc: $version"
+          # 2.35 is Ubuntu 22.04's glibc. Newer build hosts bundle system
+          # libraries that push the AppImage's floor above 2.35.
+          if [ "$(printf '%s\n' 2.35 "$version" | sort -V | tail -1)" != "2.35" ]; then
+            echo "::error::Linux build glibc $version exceeds the 2.35 compatibility baseline."
+            exit 1
+          fi
 
       - name: Install Python dependencies
         shell: bash
