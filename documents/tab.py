@@ -58,7 +58,6 @@ class JsonTab(QWidget, JsonTabWidgetMarker):
         file_path: str | None = None,
         show_root: bool = False,
         parent=None,
-        permanent_message_callback: Callable[[str], None] | None = None,
         theme: ThemeSpec | None = None,
         icon_provider: IconProvider | None = None,
         save_format: str | None = None,
@@ -73,7 +72,6 @@ class JsonTab(QWidget, JsonTabWidgetMarker):
             self,
             update_actions_callback=update_actions_callback,
             status_message_callback=status_message_callback,
-            permanent_message_callback=permanent_message_callback,
             data=data,
             file_path=file_path,
             show_root=show_root,
@@ -202,9 +200,6 @@ class JsonTab(QWidget, JsonTabWidgetMarker):
     def show_status(self, message: str, timeout_ms: int = 3000) -> None:
         """Publish *message* via the injected host."""
         self._host.show_status_message(message, timeout_ms)
-
-    def show_permanent_message(self, message: str) -> None:
-        self._host.show_permanent_message(message)
 
     def edit_name_or_value_from_enter(self) -> None:
         self.editing.inline.edit_name_or_value_from_enter()

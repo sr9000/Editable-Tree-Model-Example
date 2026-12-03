@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QItemSelectionModel, Qt
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QToolButton
 
@@ -81,72 +80,85 @@ def test_breadcrumb_caps_deep_paths_and_exposes_overflow(qtbot):
     assert any(button.text() == "…" for button in breadcrumb.findChildren(QToolButton))
 
 
-def test_breadcrumb_goto_clears_filter_and_copy_path(qtbot):
-    tab = _make_tab(qtbot, {"a": {"b": 1}, "c": 2}, show_root=False)
-    _select(tab, 1)
-    tab.search_edit.setText("b")
-    tab.view_controller.apply_filter()
-    QApplication.processEvents()
+def test_breadcrumb_keeps_active_segment_visible_when_capped(qtbot):
+    data = "leaf"
+    for index in reversed(range(12)):
+        data = {f"k{index}": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 12))
+
+    breadcrumb = tab.view_state.breadcrumb
+    breadcrumb.set_active_depth(5)
+
+    assert len(breadcrumb.gaps) >= 2
+    active = [button for button in breadcrumb.findChildren(QToolButton) if button.property("breadcrumbActive")]
+    assert len(active) == 1
+    assert active[0].text() == "k4"
+
+
+def test_go_to_this_node_drops_child_suffix(qtbot):
+    tab = _make_tab(qtbot, {"a": {"b": {"c": 1}}})
+    _select(tab, 0, 0, 0)
 
     breadcrumb = tab.view_state.breadcrumb
     breadcrumb.handle_action("goto", (0,))
     QApplication.processEvents()
-    assert tab.search_edit.text() == ""
+
     assert tab.view_controller.current_path() == (0,)
-
-    breadcrumb.handle_action("copy", (0, 0))
-    QApplication.processEvents()
-    assert QGuiApplication.clipboard().text() == "$.a.b"
+    assert tab.navigation.history.entries[-1].path == (0,)
 
 
-def test_parent_bar_shows_parent_and_parent_siblings(qtbot):
-    tab = _make_tab(qtbot, {"a": {"b": 1, "c": 2}, "d": 3})
+def test_breadcrumb_menu_lists_parent_node_actions(qtbot):
+    tab = _make_tab(qtbot, {"alpha": {"b": 1}, "beta": {"c": 2}, "gamma": 3})
     _select(tab, 0, 0)
 
-    bar = tab.view_state.parent_bar
-    assert bar.isVisible()
-    assert bar.button_labels() == ["a", "d"]
+    breadcrumb = tab.view_state.breadcrumb
+    menu = breadcrumb.build_segment_menu(breadcrumb.segments[1])
+    texts = [action.text() for action in menu.actions()]
+
+    assert texts == [
+        "Go To This Node",
+        "",
+        "Go To Prev",
+        "Go To Next (beta)",
+        "Go To Sibling",
+        "",
+        "Go To Child",
+    ]
+    assert all(action.text() != "Copy Path" for action in menu.actions())
+    assert menu.actions()[2].isEnabled() is False
+    assert menu.actions()[3].isEnabled() is True
+    assert menu.actions()[4].isEnabled() is True
+    assert menu.actions()[6].isEnabled() is True
 
 
-def test_parent_bar_caps_large_level_around_parent(qtbot):
-    data = {f"k{i}": {"v": i} for i in range(100)}
-    tab = _make_tab(qtbot, data)
-    _select(tab, 50, 0)
+def test_breadcrumb_menu_names_previous_and_next_siblings(qtbot):
+    tab = _make_tab(qtbot, {"alpha": 1, "beta": 2, "gamma": 3})
+    _select(tab, 1)
 
-    bar = tab.view_state.parent_bar
-    labels = bar.button_labels()
-    assert bar.isVisible()
-    assert labels[0] == "… (25)"
-    assert labels[-1] == "… (25)"
-    assert bar.visible_item_count() == 50
-    assert "k25" in labels
-    assert "k74" in labels
-    assert "k24" not in labels
-    assert "k75" not in labels
+    breadcrumb = tab.view_state.breadcrumb
+    menu = breadcrumb.build_segment_menu(breadcrumb.segments[1])
+    texts = [action.text() for action in menu.actions()]
 
+    assert "Go To Prev (alpha)" in texts
+    assert "Go To Next (gamma)" in texts
 
-def test_parent_bar_click_selects_without_changing_expansion(qtbot):
-    tab = _make_tab(qtbot, {"a": {"b": 1, "c": 2}, "d": {"e": 3}})
-    _select(tab, 0, 0)
-    a_index = tab.view_controller.source_to_view(tab.view_controller.index_from_path((0,)))
-    expanded_before = tab.view.isExpanded(a_index)
-
-    tab.view_state.parent_bar.siblingActivated.emit((1,))
-    QApplication.processEvents()
-
-    assert tab.view_controller.current_path() == (1,)
-    assert tab.view.isExpanded(a_index) == expanded_before
+    _select(tab, 2)
+    end_menu = breadcrumb.build_segment_menu(breadcrumb.segments[1])
+    end_texts = [action.text() for action in end_menu.actions()]
+    assert "Go To Prev (beta)" in end_texts
+    assert "Go To Next" in end_texts
+    assert end_menu.actions()[3].isEnabled() is False
 
 
-def test_parent_bar_hidden_at_root_and_single_child_levels(qtbot):
-    tab = _make_tab(qtbot, {"a": {"b": 1}})
-    _select(tab)
-    QApplication.processEvents()
-    assert not tab.view_state.parent_bar.isVisible()
+def test_breadcrumb_menu_disables_child_for_scalars(qtbot):
+    tab = _make_tab(qtbot, {"alpha": 1, "beta": 2})
+    _select(tab, 0)
 
-    _select(tab, 0, 0)
-    QApplication.processEvents()
-    assert not tab.view_state.parent_bar.isVisible()
+    breadcrumb = tab.view_state.breadcrumb
+    menu = breadcrumb.build_segment_menu(breadcrumb.segments[-1])
+    assert menu.actions()[-1].text() == "Go To Child"
+    assert menu.actions()[-1].isEnabled() is False
 
 
 def test_object_child_picker_filters_and_returns_selection(qtbot):
@@ -182,10 +194,32 @@ def test_array_child_picker_constrains_range_and_preview(qtbot):
     assert "no children" in empty._preview.text().lower()
 
 
+def test_object_child_picker_preselects_initial_name(qtbot):
+    dialog = ObjectChildPickerDialog(None, ["alpha", "beta", "gamma"], initial_selection="beta")
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+
+    assert dialog.selected_name() == "beta"
+
+
+def test_array_child_picker_preselects_initial_index(qtbot):
+    dialog = ArrayChildPickerDialog(None, 5, initial_index=3)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+
+    assert dialog.selected_index() == 3
+
+
 def test_go_to_child_object_uses_prompt(qtbot, monkeypatch):
     tab = _make_tab(qtbot, {"obj": {"a": 1, "b": 2}, "tail": 3})
     _select(tab, 0)
-    monkeypatch.setattr(navigation_module, "prompt_child_name", lambda parent, names: "b")
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda parent, names, initial_selection=None: "b",
+    )
 
     assert tab.navigation.go_to_child()
     assert tab.view_controller.current_path() == (0, 1)
@@ -194,7 +228,11 @@ def test_go_to_child_object_uses_prompt(qtbot, monkeypatch):
 def test_go_to_child_array_uses_index_prompt(qtbot, monkeypatch):
     tab = _make_tab(qtbot, {"arr": [10, 20, 30]})
     _select(tab, 0)
-    monkeypatch.setattr(navigation_module, "prompt_child_index", lambda parent, count, label_for_index=None: 2)
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_index",
+        lambda parent, count, label_for_index=None, initial_index=None: 2,
+    )
 
     assert tab.navigation.go_to_child()
     assert tab.view_controller.current_path() == (0, 2)
@@ -218,22 +256,6 @@ def test_go_to_child_blocked_while_filtering(qtbot):
     QApplication.processEvents()
 
     assert tab.navigation.go_to_child() is False
-    assert "Clear filter to navigate" in statuses
-
-
-def test_parent_bar_click_is_blocked_while_filtering(qtbot):
-    statuses: list[str] = []
-    tab = _make_tab(qtbot, {"a": {"b": 1}, "d": 2}, statuses=statuses)
-    _select(tab, 0, 0)
-    tab.search_edit.setText("b")
-    tab.view_controller.apply_filter()
-    QApplication.processEvents()
-
-    before = tab.view_controller.current_path()
-    tab.view_state.parent_bar.siblingActivated.emit((1,))
-    QApplication.processEvents()
-
-    assert tab.view_controller.current_path() == before
     assert "Clear filter to navigate" in statuses
 
 

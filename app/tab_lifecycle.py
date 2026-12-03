@@ -37,9 +37,6 @@ class _MainWindowJsonTabHost:
     def show_status_message(self, message: str, timeout_ms: int = 0) -> None:
         self._window.statusBar.showMessage(message, timeout_ms)
 
-    def show_permanent_message(self, message: str) -> None:
-        self._window.statusBar.showMessage(message, 0)
-
 
 class TabLifecyclePresenter(QObject):
     """Owns ``closed_tabs_stack`` and add/close/reopen flows for ``MainWindow``."""
@@ -83,6 +80,37 @@ class TabLifecyclePresenter(QObject):
             pass
 
     # ── presentation helpers ──────────────────────────────────────────────
+
+    def _status_breadcrumb_stack(self):
+        return self._win._status_breadcrumb_stack
+
+    def _install_status_page(self, tab: Document) -> None:
+        stack = self._status_breadcrumb_stack()
+        if tab.view_state is None:
+            return
+        bar = tab.view_state.breadcrumb
+        if bar is None:
+            return
+        if stack.indexOf(bar) < 0:
+            stack.addWidget(bar)
+        stack.setCurrentWidget(bar)
+
+    def _show_status_page(self, tab: Document | None) -> None:
+        stack = self._status_breadcrumb_stack()
+        if tab is None or tab.view_state is None:
+            return
+        bar = tab.view_state.breadcrumb
+        if bar is not None and stack.indexOf(bar) >= 0:
+            stack.setCurrentWidget(bar)
+
+    def _remove_status_page(self, tab: Document) -> None:
+        stack = self._status_breadcrumb_stack()
+        if tab.view_state is None:
+            return
+        bar = tab.view_state.breadcrumb
+        if bar is not None:
+            stack.removeWidget(bar)
+            bar.deleteLater()
 
     def refresh_tab_presentation(self, tab: Document) -> None:
         index = self._tab_widget.indexOf(tab)
@@ -134,6 +162,7 @@ class TabLifecyclePresenter(QObject):
 
         tab_index = self._tab_widget.addTab(tab, tab.display_name())
         self._tab_widget.setCurrentIndex(tab_index)
+        self._install_status_page(tab)
         self.refresh_tab_presentation(tab)
         win.fonts.subscribe(tab)
         tab.dirtyChanged.connect(lambda _dirty, t=tab: self.on_tab_dirty(t))
@@ -186,6 +215,7 @@ class TabLifecyclePresenter(QObject):
     def on_tab_changed(self, _index: int) -> None:
         win = self._win
         tab = win._current_tab()
+        self._show_status_page(tab)
         win._bind_undo_signals(tab)
         win._dock_validation.bind_validation_status(tab)
         win.validation_dock.attach_tab(tab)
@@ -257,6 +287,8 @@ class TabLifecyclePresenter(QObject):
                 win._bind_undo_signals(None)
 
             self._set_close_stage(dialog, "removing tab")
+            if isinstance(widget, JsonTabWidgetMarker):
+                self._remove_status_page(widget)
             self._tab_widget.removeTab(index)
 
             if widget is not None:
@@ -270,6 +302,7 @@ class TabLifecyclePresenter(QObject):
 
             win.update_actions()
             current = win._current_tab()
+            self._show_status_page(current)
             win._bind_undo_signals(current)
             win._dock_validation.bind_validation_status(current)
             win.validation_dock.attach_tab(current)

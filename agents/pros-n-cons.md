@@ -100,8 +100,9 @@ editors isolation, and tree isolation) → tests._
   `Ctrl+Alt+Up/Down` promote-out.
 - **Large-tree navigation** — `Ctrl+Up/Down` sibling walk, `Alt+Up/Down` parent
   and child pickers, `Alt+Left/Right` history, `Ctrl+Shift+Home/End` first/last
-  sibling, `Ctrl+Shift+PgUp/PgDn` ten-row jumps, a clickable breadcrumb and a
-  bounded parent-level strip. Structural jumps pause while the filter is active.
+  sibling, `Ctrl+Shift+PgUp/PgDn` ten-row jumps, and a status-bar parent-nodes
+  line with path-preserving compare jumps and a `Ctrl+Alt+Left/Right` keyboard
+  parent mode. Structural jumps pause while the filter is active.
 - **Keyboard type access** — `t` opens the eight basic types; `Shift+T` opens the
   full selector, including specialized text, datetime, binary and RGB families.
 - **Smart insert** — `Ctrl+I` inserts after a scalar or at a container front;
@@ -112,7 +113,7 @@ editors isolation, and tree isolation) → tests._
   preservation.
 - **Type-aware presentation** — PERCENT `50%`, BYTES `<24 byte>`, mpq exact
   decimal, 80-char elision, container preview when collapsed, 4 KB tooltips,
-  breadcrumb status bar.
+  type/size hint in the status-bar parent-nodes line.
 - **Per-file persisted view state** — column widths, expansion, selection, font
   zoom (SHA1-keyed, 5000-entry cap).
 - **Base64 cell ergonomics** — Attach-from / Save-as for BYTES/ZLIB/GZIP with

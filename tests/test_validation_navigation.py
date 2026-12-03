@@ -45,7 +45,7 @@ def test_issue_activation_selects_and_centers_offending_row(qtbot):
     current = tab.view_controller.proxy_to_source(tab.view.currentIndex())
     assert current.isValid()
     assert tab.view_controller.qualified_name(current.siblingAtColumn(0)).endswith(".a.b")
-    assert ".a.b" in window.statusBar.currentMessage()
+    assert tab.view_state.breadcrumb.segment_labels() == ["$", "a", "b"]
 
 
 def test_stale_issue_path_is_reported_without_changing_selection(qtbot):

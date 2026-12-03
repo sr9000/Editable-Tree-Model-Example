@@ -8,7 +8,6 @@ from themes.icon_provider import IconProvider, StubIconProvider
 from themes.spec import ThemeSpec
 
 StatusMessageCallback = Callable[[str, int], None]
-PermanentMessageCallback = Callable[[str], None]
 RefreshActionsCallback = Callable[[], None]
 
 
@@ -18,8 +17,6 @@ class JsonTabHost(Protocol):
 
     def show_status_message(self, message: str, timeout_ms: int = 0) -> None: ...
 
-    def show_permanent_message(self, message: str) -> None: ...
-
 
 class NullJsonTabHost:
     def refresh_actions(self) -> None:
@@ -28,9 +25,6 @@ class NullJsonTabHost:
     def show_status_message(self, message: str, timeout_ms: int = 0) -> None:
         _ = (message, timeout_ms)
 
-    def show_permanent_message(self, message: str) -> None:
-        _ = message
-
 
 class CallbackJsonTabHost:
     def __init__(
@@ -38,11 +32,9 @@ class CallbackJsonTabHost:
         *,
         refresh_actions: RefreshActionsCallback | None = None,
         show_status_message: StatusMessageCallback | None = None,
-        show_permanent_message: PermanentMessageCallback | None = None,
     ) -> None:
         self._refresh_actions = refresh_actions
         self._show_status_message = show_status_message
-        self._show_permanent_message = show_permanent_message
 
     def refresh_actions(self) -> None:
         if self._refresh_actions is not None:
@@ -51,10 +43,6 @@ class CallbackJsonTabHost:
     def show_status_message(self, message: str, timeout_ms: int = 0) -> None:
         if self._show_status_message is not None:
             self._show_status_message(message, timeout_ms)
-
-    def show_permanent_message(self, message: str) -> None:
-        if self._show_permanent_message is not None:
-            self._show_permanent_message(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +56,6 @@ def build_legacy_json_tab_services(
     *,
     update_actions_callback: RefreshActionsCallback | None = None,
     status_message_callback: StatusMessageCallback | None = None,
-    permanent_message_callback: PermanentMessageCallback | None = None,
     theme: ThemeSpec | None = None,
     icon_provider: IconProvider | None = None,
 ) -> JsonTabServices:
@@ -76,7 +63,6 @@ def build_legacy_json_tab_services(
         host=CallbackJsonTabHost(
             refresh_actions=update_actions_callback,
             show_status_message=status_message_callback,
-            show_permanent_message=permanent_message_callback,
         ),
         theme=theme or LIGHT_DEFAULT,
         icon_provider=icon_provider or StubIconProvider(),
