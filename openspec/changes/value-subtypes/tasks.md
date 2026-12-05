@@ -52,10 +52,10 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run the targeted suites for binary facets, formatting, painting, targets, undo, multi-select and context menus; verify they pass on Python 3.14 with `QT_QPA_PLATFORM=offscreen`
-- [ ] 7.2 Run `timeout 1200 make gate` and verify lint, reflection checks, isolation checks and the full suite pass
-- [ ] 7.3 Smoke the demo document with every family: muted defaults, empty containers, round floats, zoned datetimes, percent fractions, bytes facets, `Alt+T`, the context submenu, multi-select and undo
-- [ ] 7.4 Update `READ_AFTER_COMPACT.md`, `agents/repo-map.md`, `agents/pros-n-cons.md` and `agents/todo-n-fixme.md` for the new type and subtype model; verify no stale six-binary-type references remain
+- [x] 7.1 Run the targeted suites for binary facets, formatting, painting, targets, undo, multi-select and context menus; verify they pass on Python 3.14 with `QT_QPA_PLATFORM=offscreen`
+- [x] 7.2 Run `timeout 1200 make gate` and verify lint, reflection checks, isolation checks and the full suite pass
+- [x] 7.3 Smoke the demo document with every family: muted defaults, empty containers, round floats, zoned datetimes, percent fractions, bytes facets, `Alt+T`, the context submenu, multi-select and undo
+- [x] 7.4 Update `READ_AFTER_COMPACT.md`, `agents/repo-map.md`, `agents/pros-n-cons.md` and `agents/todo-n-fixme.md` for the new type and subtype model; verify no stale six-binary-type references remain
 
 ## Workflow follow-up
 

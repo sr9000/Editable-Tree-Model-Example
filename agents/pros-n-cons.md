@@ -1,6 +1,7 @@
 # JSON Editor — Pros & Cons
 
-_Last analysis: **2026-11-30** (uv migration). Carries forward the 2026-06-01
+_Last analysis: **2026-12-05** (derived value subtypes and one-`bytes` model).
+Carries forward the 2026-06-01
 architecture audit (overall grade **A−**); that review's report file has since
 been removed from `reports/`._
 
@@ -52,9 +53,15 @@ editors isolation, and tree isolation) → tests._
   a logged warning; datetime is checked before bytes; type pinning
   (`explicit_type`) keeps base64-like and newline strings as plain STRING.
   Binary detection is strict (class evidence + canonical round-trip) and gated
-  by decoded payload bytes (`edit_limits/binary_min_bytes`, default `100`),
-  including the six `bytes`/`zlib`/`gzip` standard and `bytes (url)`/
-  `zlib (url)`/`gzip (url)` URL-safe variants.
+  by decoded payload bytes (`edit_limits/binary_min_bytes`, default `100`).
+  There is one user-selectable `bytes` type; content (`bytes`/`zlib`/`gzip`) and
+  encoding (`base64`/`urlsafe`) are derived facets, never enum members or
+  persisted state.
+- **Derived value subtypes, not stored types** — `tree/subtypes.py` classifies
+  zero/rounded/midnight/empty/close-fraction/bytes shapes from the value alone;
+  a single `tree/formatting/value_view.py` formatter feeds both the model
+  `DisplayRole` and the delegate, and returns muted character spans so quiet
+  defaults fade without a subtype column.
 - **Exact numeric arithmetic** — `gmpy2.mpq` end-to-end via `QBigIntSpinBox` /
   `QMpqSpinBox`; no float precision loss in storage or display; round-trips
   across all four formats via `mpq2py`.
@@ -73,10 +80,11 @@ editors isolation, and tree isolation) → tests._
 
 ### Undo / redo
 
-- **Typed-command system (audit grade A)** — 8 `QUndoCommand` subclasses with
-  path-based addressing (sidesteps `QModelIndex` invalidation); `DiffApplier`
-  emits minimal `dataChanged` signals so expansion and selection survive
-  undo/redo.
+- **Typed-command system (audit grade A)** — 9 `QUndoCommand` subclasses
+  (including `_ClearChildrenCmd`) with path-based addressing (sidesteps
+  `QModelIndex` invalidation); `DiffApplier` emits minimal `dataChanged` signals
+  so expansion and selection survive undo/redo. Multi-row subtype targets run
+  inside one `QUndoStack` macro.
 - **`mergeWith` collapsing** — same-path renames / value edits within 500 ms
   collapse into one undo step.
 - **Anchor-based moves** — every move (keyboard, drag-drop, paste cleanup) feeds
@@ -104,7 +112,9 @@ editors isolation, and tree isolation) → tests._
   line with path-preserving compare jumps and a `Ctrl+Alt+Left/Right` keyboard
   parent mode. Structural jumps pause while the filter is active.
 - **Keyboard type access** — `t` opens the eight basic types; `Shift+T` opens the
-  full selector, including specialized text, datetime, binary and RGB families.
+  full selector, including specialized text, datetime, binary and RGB families;
+  `Alt+T` opens derived subtype targets for the current row without moving the
+  cell. The same target list appears as a context `Subtype` submenu after Paste.
 - **Smart insert** — `Ctrl+I` inserts after a scalar or at a container front;
   `Alt+I` inserts after a scalar or at a container end. Explicit `Ctrl+Shift+I`
   and `Alt+Shift+I` always target siblings; `Ctrl+Alt+I` is unbound.
@@ -113,11 +123,14 @@ editors isolation, and tree isolation) → tests._
   preservation.
 - **Type-aware presentation** — PERCENT `50%`, BYTES `<24 byte>`, mpq exact
   decimal, 80-char elision, container preview when collapsed, 4 KB tooltips,
-  type/size hint in the status-bar parent-nodes line.
+  type/size hint in the status-bar parent-nodes line. Quiet defaults (null,
+  empty text/containers, zero, false) use the null style; round floats mute only
+  `.0`, and datetimes mute the redundant offset or midnight span.
 - **Per-file persisted view state** — column widths, expansion, selection, font
   zoom (SHA1-keyed, 5000-entry cap).
-- **Base64 cell ergonomics** — Attach-from / Save-as for BYTES/ZLIB/GZIP with
-  size-warning guards.
+- **Base64 cell ergonomics** — Attach-from / Save-as for the one `bytes` type
+  across every content/encoding facet, with size-warning guards; content and
+  encoding are switched from the subtype menu.
 - **Recent files** — 8-entry persisted menu with missing-file pruning; drop files
   onto the window.
 
