@@ -138,6 +138,25 @@ Specialized editors include arbitrary-precision spin boxes, segmented
 datetime editing, multiline and hex dialogs, masked secret editors,
 and a color dialog.
 
+Changing a row's type among integer, float and percent converts the value
+instead of resetting it. Integer → percent divides by 100 (`3` stores
+`0.03` and reads `3%`); percent → integer multiplies by 100 and truncates
+toward zero (`33.33%` stores `33`); float ↔ percent keeps the value (`1.2`
+reads `120%`). Sign and values outside `0..100%` survive, so `150` becomes
+`150%` and back to `150`. A string rational is rounded through Python float
+precision when it changes to float or percent (`1/3` stores
+`0.3333333333333333`), while a terminating rational stays exact (`1/8`
+stores `0.125`). A numeric type change is one undo step.
+
+Float and percent editors accept decimal or scientific text only and
+reject `a/b` rational entry. They show the full stored value rather than the
+preview's rounding: `0.123456789` opens as `12.3456789%` while the preview
+reads `12.35%`, and a long float keeps every digit. A percent editor's range
+expands to include the current value, so a converted `120%` opens as `120`
+and commits unchanged even though ordinary entry still defaults to `0..100`.
+Fractional text such as `1/3` is still accepted by YAML and other parser
+paths; only the float and percent editors reject it.
+
 ### Value display
 
 Quiet defaults are muted in the value cell: `null`, empty text, empty

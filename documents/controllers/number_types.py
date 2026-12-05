@@ -27,4 +27,7 @@ def would_drop_fraction_on_type_change(item: JsonTreeItem, target_type: JsonType
     q = source_value if isinstance(source_value, gmpy2.mpq) else safe_mpq_from_any(source_value)
     if q is None:
         return False
+    if item.json_type is JsonType.PERCENT:
+        # Percent stores a ratio; the integer conversion scales by 100 first.
+        q *= 100
     return q.denominator != 1

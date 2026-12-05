@@ -29,6 +29,7 @@ class QMpqSpinBox(QAbstractSpinBox):
         single_step: mpq = None,
         prefix: str = "",
         suffix: str = "",
+        allow_fraction: bool = True,
     ):
         super().__init__(parent)
 
@@ -42,6 +43,10 @@ class QMpqSpinBox(QAbstractSpinBox):
 
         self._prefix: str = prefix
         self._suffix: str = suffix
+        # FLOAT and PERCENT values are finite decimals, so their editors
+        # reject rational ``a/b`` text even though ``safe_mpq_from_text``
+        # still accepts it for other callers.
+        self._allow_fraction: bool = allow_fraction
 
         self.lineEdit().setAlignment(Qt.AlignmentFlag.AlignLeft)
 
@@ -54,9 +59,17 @@ class QMpqSpinBox(QAbstractSpinBox):
     def value(self) -> mpq:
         return self._value
 
+    @staticmethod
+    def _format_value(value: mpq) -> str:
+        # Whole numbers read naturally in an editor (``120`` rather than
+        # ``120.0``); fractional values keep every stored digit.
+        if value.denominator == 1:
+            return str(int(value))
+        return str(mpq_serialization(value)[0])
+
     def setValue(self, expectedNewValue: mpq) -> None:
         new_value = self._clamp(_to_mpq(expectedNewValue))
-        new_value_string = str(mpq_serialization(new_value)[0])
+        new_value_string = self._format_value(new_value)
 
         # Always update text (matches C++ approach)
         self.lineEdit().setText(self._prefix + new_value_string + self._suffix)
@@ -64,7 +77,13 @@ class QMpqSpinBox(QAbstractSpinBox):
             self._value = new_value
 
     def cleanText(self) -> str:
-        return str(mpq_serialization(self._value)[0])
+        return self._format_value(self._value)
+
+    def allowFraction(self) -> bool:
+        return self._allow_fraction
+
+    def setAllowFraction(self, allow: bool):
+        self._allow_fraction = bool(allow)
 
     # Prefix/Suffix
     def prefix(self) -> str:
@@ -148,7 +167,7 @@ class QMpqSpinBox(QAbstractSpinBox):
         if self.isReadOnly():
             return
 
-        if (self._prefix + str(mpq_serialization(self._value)[0]) + self._suffix) != self.lineEdit().text():
+        if (self._prefix + self._format_value(self._value) + self._suffix) != self.lineEdit().text():
             self.lineEditEditingFinalize()
 
         newValue = self._value + mpq(steps) * self._single_step
@@ -177,6 +196,11 @@ class QMpqSpinBox(QAbstractSpinBox):
 
     def lineEditEditingFinalize(self):
         text = self.lineEdit().text()
+
+        # FLOAT/PERCENT editors accept decimal or scientific text only.
+        if not self._allow_fraction and "/" in text:
+            self.setValue(self._value)
+            return
 
         # 1) Try as plain number
         parsed = safe_mpq_from_text(text)

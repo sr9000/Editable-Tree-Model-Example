@@ -52,6 +52,9 @@ class MpqValidator(QValidator):
         self._sb = spinbox
 
     def validate(self, s: str, pos: int) -> Tuple[QValidator.State, str, int]:
+        if not self._sb.allowFraction() and "/" in s:
+            return QValidator.State.Invalid, s, pos
+
         prefix = self._sb.prefix()
         suffix = self._sb.suffix()
 

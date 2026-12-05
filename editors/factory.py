@@ -110,7 +110,7 @@ def create_value_editor(
         case JsonType.INTEGER:
             editor = QBigIntSpinBox(parent)
         case JsonType.FLOAT:
-            editor = QMpqSpinBox(parent, item.value)
+            editor = QMpqSpinBox(parent, item.value, allow_fraction=False)
         case JsonType.RAW_FLOAT:
             # Unsupported numeric literal: edit as plain raw text and warn the
             # user (once, when the editor opens) about the unsupported state.
@@ -118,12 +118,17 @@ def create_value_editor(
             delegate._context_for(parent).warn_raw_numeric_edit(parent, reason=reason)
             editor = RawNumericLineEdit(parent)
         case JsonType.PERCENT:
+            current = item.value if isinstance(item.value, mpq) else safe_mpq_from_any(item.value)
+            points = current * 100 if current is not None else mpq("0")
+            # Ordinary entry uses 0..100, but a converted out-of-range value
+            # must open without being clamped and commit unchanged.
             editor = QMpqSpinBox(
                 parent,
                 suffix="%",
-                minimum=mpq("0"),
-                maximum=mpq("100"),
+                minimum=min(mpq("0"), points),
+                maximum=max(mpq("100"), points),
                 single_step=mpq("0.1"),
+                allow_fraction=False,
             )
         case JsonType.BOOLEAN:
             editor = QComboBox(parent)

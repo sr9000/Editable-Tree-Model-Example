@@ -1,6 +1,7 @@
 import base64
 import binascii
 import datetime
+import math
 import zlib
 from typing import Any
 
@@ -318,6 +319,36 @@ def _looks_valid_for(json_type: JsonType, value: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Numeric helpers (numeric type conversion)
+# ---------------------------------------------------------------------------
+
+
+def _has_finite_decimal_expansion(value: mpq) -> bool:
+    """True iff the rational has a terminating decimal spelling."""
+    denominator = value.denominator
+    while denominator % 2 == 0:
+        denominator //= 2
+    while denominator % 5 == 0:
+        denominator //= 5
+    return denominator == 1
+
+
+def _round_through_float(value: mpq) -> mpq | None:
+    """Normalise *value* to the decimal spelling of its Python float.
+
+    Returns ``None`` when the float is not finite, so callers can keep their
+    raw-numeric or reject path instead of storing an infinity.
+    """
+    try:
+        as_float = float(value)
+    except (OverflowError, ValueError):
+        return None
+    if not math.isfinite(as_float):
+        return None
+    return mpq(str(as_float))
+
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
@@ -417,6 +448,13 @@ def coerce_value_for_type(
             return True, bool(value)
 
         case JsonType.INTEGER:
+            if old_type is JsonType.PERCENT:
+                # A percent stores a ratio, while an integer is a count of
+                # percentage points. Truncate toward zero after scaling.
+                q = _to_mpq_or_none(value)
+                if q is None:
+                    return (False, None) if strict else (True, stub_integer())
+                return True, int(q * 100)
             if isinstance(value, NumberAffix):
                 truncated = _int_from_truncated(value.number)
                 if truncated is None:
@@ -462,7 +500,15 @@ def coerce_value_for_type(
             if isinstance(value, str):
                 result = parse_mpq(value)
                 if result.value is not None:
-                    return True, result.value
+                    q = result.value
+                    if not _has_finite_decimal_expansion(q):
+                        rounded = _round_through_float(q)
+                        if rounded is None:
+                            if raw_numeric_text_is_acceptable(value):
+                                return True, RawNumericValue(raw=value, reason=REASON_UNKNOWN)
+                            return (False, None) if strict else (True, stub_float())
+                        q = rounded
+                    return True, q
                 if raw_numeric_text_is_acceptable(value):
                     return True, RawNumericValue(raw=value, reason=result.reason or REASON_UNKNOWN)
             q = _to_mpq_or_none(value)
@@ -472,8 +518,26 @@ def coerce_value_for_type(
 
         case JsonType.PERCENT:
             v = _to_mpq_or_none(value)
-            if v is not None and 0 <= v <= 1:
-                return True, v
+            if isinstance(value, str) and v is not None and not _has_finite_decimal_expansion(v):
+                rounded = _round_through_float(v)
+                if rounded is None:
+                    return (False, None) if strict else (True, stub_percent())
+                v = rounded
+            if v is not None:
+                if old_type is JsonType.INTEGER:
+                    # An integer counts percentage points; a percent stores a
+                    # ratio. Preserve sign and values outside 0..100%.
+                    return True, v / 100
+                if old_type is JsonType.FLOAT:
+                    # A float is already a ratio; keep it verbatim.
+                    return True, v
+                if not isinstance(value, str):
+                    # Stored percents are ratios; ``0..100%`` is an editor
+                    # input convention, not a storage restriction. Converted
+                    # out-of-range values must stay editable.
+                    return True, v
+                if 0 <= v <= 1:
+                    return True, v
             return (False, None) if strict else (True, stub_percent())
 
         case JsonType.INTEGER_CURRENCY | JsonType.INTEGER_UNITS:
