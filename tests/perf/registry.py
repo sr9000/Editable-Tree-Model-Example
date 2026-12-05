@@ -39,7 +39,7 @@ from core.datetime_parsing.regex import DATETIME_RE
 
 # Formatting and display
 from delegates.formatting.value_formatting import format_with_type
-from tree.codecs.bytes_codec import decode_bytes
+from tree.codecs.bytes_codec import decode_detected
 
 # Item coercion (decode/decompress path)
 from tree.item_coercion import compute_editable
@@ -118,13 +118,13 @@ def _wrap_compute_editable_bytes(text: str) -> bool:
 
 
 def _wrap_compute_editable_zlib(text: str) -> bool:
-    """Wrapper for compute_editable with ZLIB type."""
-    return compute_editable(JsonType.ZLIB, text, editable_blob_limit=1024 * 1024)
+    """Wrapper for compute_editable with a zlib-derived bytes value."""
+    return compute_editable(JsonType.BYTES, text, editable_blob_limit=1024 * 1024)
 
 
 def _wrap_compute_editable_gzip(text: str) -> bool:
-    """Wrapper for compute_editable with GZIP type."""
-    return compute_editable(JsonType.GZIP, text, editable_blob_limit=1024 * 1024)
+    """Wrapper for compute_editable with a gzip-derived bytes value."""
+    return compute_editable(JsonType.BYTES, text, editable_blob_limit=1024 * 1024)
 
 
 def _wrap_format_with_type_string(text: str) -> str:
@@ -138,8 +138,8 @@ def _wrap_format_with_type_bytes(text: str) -> str:
 
 
 def _wrap_decode_bytes(text: str) -> bytes:
-    """Wrapper for decode_bytes with BYTES type."""
-    return decode_bytes(text, JsonType.BYTES)
+    """Wrapper for decode_bytes with detected facets."""
+    return decode_detected(text)
 
 
 # ---------------------------------------------------------------------------

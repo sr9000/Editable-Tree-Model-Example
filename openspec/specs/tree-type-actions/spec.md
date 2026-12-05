@@ -49,25 +49,69 @@ The system SHALL bind `Shift+T` on a focused tree row to select that row's Type 
 - **WHEN** the full selector opens from `Shift+T` and the user dismisses it without choosing a type
 - **THEN** the row's type and value are unchanged
 
+### Requirement: The full selector offers bytes as one type
+
+The full type selector SHALL offer a single `bytes` type instead of separate `zlib`, `gzip` and URL-safe entries. Content and encoding changes SHALL be owned by the subtype target menu.
+
+#### Scenario: Bytes appears once
+- **WHEN** `Shift+T` opens the full selector
+- **THEN** it lists `bytes` once and does not list `zlib`, `gzip`, `bytes (url)`, `zlib (url)` or `gzip (url)`
+
+### Requirement: Alt+T opens the subtype target menu
+
+The system SHALL bind `Alt+T` on an editable tree row to open the subtype target menu for that row without moving the current cell. The menu contents, checkmarks and guards SHALL follow the value-subtypes capability. The shortcut SHALL not fire for a read-only row, an open inline editor, the document root, or a row with no applicable target.
+
+#### Scenario: Open from the name column
+- **WHEN** the current cell is in the Name column and the user presses `Alt+T`
+- **THEN** the subtype target menu opens for the same row and the Name cell remains current
+
+#### Scenario: Open from the value column
+- **WHEN** the current cell is in the Value column and the user presses `Alt+T`
+- **THEN** the subtype target menu opens for the same row and the Value cell remains current
+
+#### Scenario: Open from the type column
+- **WHEN** the current cell is the Type cell and the user presses `Alt+T`
+- **THEN** the subtype target menu opens for the same row and the Type cell remains current
+
+#### Scenario: No applicable target
+- **WHEN** `Alt+T` is pressed on a row with no applicable subtype target
+- **THEN** no menu opens
+
+#### Scenario: Read-only row
+- **WHEN** the current row is read-only and the user presses `Alt+T`
+- **THEN** no menu opens
+
+#### Scenario: Inline editor owns the key
+- **WHEN** an inline editor is open and the user presses `Alt+T`
+- **THEN** the editor receives the key and no subtype menu opens
+
+#### Scenario: Root row
+- **WHEN** the document root is current and the user presses `Alt+T`
+- **THEN** no menu opens
+
+#### Scenario: Filter is active
+- **WHEN** the filter contains text and the current visible row is editable
+- **THEN** `Alt+T` opens the subtype target menu for that row
+
 ### Requirement: Type shortcuts are scoped to an editable tree row
 
-Both shortcuts SHALL fire only when the tree or viewport has focus, no inline editor is open, and the row's Type cell is editable. `t` SHALL require no modifier; `Shift+T` SHALL require Shift and no other modifier. Other modified `t` combinations SHALL do nothing. The shortcuts SHALL do nothing for a read-only row and SHALL remain available while the filter is active.
+All three shortcuts SHALL fire only when the tree or viewport has focus, no inline editor is open, and the row's Type cell is editable. `t` SHALL require no modifier, `Shift+T` SHALL require Shift and no other modifier, and `Alt+T` SHALL require Alt and no other modifier. Other modified `t` combinations SHALL do nothing. The shortcuts SHALL do nothing for a read-only row and SHALL remain available while the filter is active.
 
 #### Scenario: Inline editor owns the key
 - **WHEN** an inline editor is open and the user types `t`
 - **THEN** the character goes to the editor and no type menu opens
 
 #### Scenario: Read-only row
-- **WHEN** the current row is read-only and the user presses `t` or `Shift+T`
-- **THEN** no type menu opens and no change occurs
+- **WHEN** the current row is read-only and the user presses `t`, `Shift+T` or `Alt+T`
+- **THEN** no menu opens and no change occurs
 
 #### Scenario: Filter is active
 - **WHEN** the filter contains text and the current row is editable
-- **THEN** pressing `t` opens the basic type menu and `Shift+T` opens the full selector for that visible row
+- **THEN** pressing `t` opens the basic type menu, `Shift+T` opens the full selector and `Alt+T` opens the subtype menu for that visible row
 
 #### Scenario: Other modified t combinations
-- **WHEN** the user presses `Ctrl+T`, `Alt+T` or another modified `t` combination
-- **THEN** no type menu opens
+- **WHEN** the user presses `Ctrl+T`, `Shift+Alt+T` or another modified `t` combination
+- **THEN** no type or subtype menu opens
 
 ### Requirement: Choosing a type from the menu commits it
 
@@ -104,3 +148,67 @@ When RGB or RGBA is chosen from the type menu, the system SHALL commit that type
 #### Scenario: The tree stays responsive after cancel
 - **WHEN** the user cancels the picker and then presses a navigation key
 - **THEN** the key moves the current row normally
+
+### Requirement: Numeric type changes convert between integer, float and percent
+
+Changing a row's type among `integer`, `float` and `percent` SHALL convert the
+numeric value instead of resetting it. Integer↔percent scales by 100, float↔
+percent keeps the value, sign and values outside `0..100%` survive, and a string
+rational is rounded through Python float precision. The change SHALL remain one
+undoable type edit.
+
+#### Scenario: Integer to percent
+- **WHEN** an integer `3` is changed to `percent`
+- **THEN** the stored value is `0.03` and the value cell shows `3%`
+
+#### Scenario: Percent to integer
+- **WHEN** a percent `3%` is changed to `integer`
+- **THEN** the stored value is `3`
+
+#### Scenario: Float to percent
+- **WHEN** a float `1.2` is changed to `percent`
+- **THEN** the stored value is `1.2` and the value cell shows `120%`
+
+#### Scenario: Percent to float
+- **WHEN** a percent `120%` is changed to `float`
+- **THEN** the stored value is `1.2`
+
+#### Scenario: Negative integer round trip
+- **WHEN** an integer `-3` is changed to `percent` and back to `integer`
+- **THEN** the intermediate value is `-0.03` and the final value is `-3`
+
+#### Scenario: Negative float round trip
+- **WHEN** a float `-1.2` is changed to `percent` and back to `float`
+- **THEN** the intermediate value is `-1.2` and the final value is `-1.2`
+
+#### Scenario: Zero round trip
+- **WHEN** `0` is changed between `integer`, `float` and `percent`
+- **THEN** every form stores zero and displays as `0`, `0.0` or `0%`
+
+#### Scenario: Out-of-range values are preserved
+- **WHEN** an integer `150` is changed to `percent` and back to `integer`
+- **THEN** the intermediate value is `1.5` and the final value is `150`
+
+#### Scenario: Fractional percent truncates toward zero
+- **WHEN** a percent `33.33%` is changed to `integer`
+- **THEN** the stored value is `33`
+
+#### Scenario: Converted out-of-range value stays editable
+- **WHEN** a float `1.2` is changed to `percent` and its value cell is reopened
+- **THEN** the editor shows `120` and committing without changes keeps `120%`
+
+#### Scenario: String rational to float
+- **WHEN** a string `1/3` is changed to `float`
+- **THEN** the stored value is `0.3333333333333333`, not an exact `1/3`
+
+#### Scenario: String rational to percent
+- **WHEN** a string `1/3` is changed to `percent`
+- **THEN** the stored value is `0.3333333333333333` and the value cell shows `33.33%`
+
+#### Scenario: Terminating string rational stays exact
+- **WHEN** a string `1/8` is changed to `float`
+- **THEN** the stored value is exactly `0.125`
+
+#### Scenario: One undo step
+- **WHEN** a numeric type change is undone
+- **THEN** the previous value and type are restored in one step

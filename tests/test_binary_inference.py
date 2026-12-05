@@ -9,8 +9,9 @@ import pytest
 
 import settings
 from state.edit_limits import set_binary_inference_min_bytes
+from tree.codecs.bytes_codec import detect_binary_facets
 from tree.inference_limits import decode_base64_candidate
-from tree.types import JsonType, _looks_like_base64, parse_json_type
+from tree.types import BinaryContent, BinaryEncoding, JsonType, _looks_like_base64, parse_json_type
 
 _ALPHABET = string.ascii_uppercase + string.ascii_lowercase + string.digits + "+/"
 
@@ -110,7 +111,10 @@ class TestWrappedPayloads:
     def test_wrapped_zlib_is_recognised(self):
         encoded = _std(zlib.compress(_strict_raw(200)))
         wrapped = "\n".join(encoded[i : i + 76] for i in range(0, len(encoded), 76))
-        assert parse_json_type(wrapped) is JsonType.ZLIB
+        assert parse_json_type(wrapped) is JsonType.BYTES
+        facets = detect_binary_facets(wrapped)
+        assert facets is not None
+        assert facets.content is BinaryContent.ZLIB
 
     def test_pem_container_stays_text(self):
         encoded = _std(_strict_raw(200))
@@ -124,16 +128,27 @@ class TestWrappedPayloads:
 
 class TestUrlSafe:
     def test_urlsafe_bytes_is_detected(self):
-        assert parse_json_type(_url(_strict_raw(150))) is JsonType.BYTES_URL
+        encoded = _url(_strict_raw(150))
+        assert parse_json_type(encoded) is JsonType.BYTES
+        facets = detect_binary_facets(encoded)
+        assert facets is not None
+        assert facets.encoding is BinaryEncoding.URLSAFE
 
     def test_urlsafe_compressed_variants_are_detected(self):
         raw = _strict_raw(200)
-        assert parse_json_type(_url(zlib.compress(raw))) is JsonType.ZLIB_URL
-        assert parse_json_type(_url(gzip.compress(raw))) is JsonType.GZIP_URL
+        zlib_value = _url(zlib.compress(raw))
+        gzip_value = _url(gzip.compress(raw))
+        assert parse_json_type(zlib_value) is JsonType.BYTES
+        assert parse_json_type(gzip_value) is JsonType.BYTES
+        assert detect_binary_facets(zlib_value).content is BinaryContent.ZLIB
+        assert detect_binary_facets(gzip_value).content is BinaryContent.GZIP
 
     def test_standard_payload_prefers_standard_type(self):
         encoded = _std(_strict_raw(150))
         assert parse_json_type(encoded) is JsonType.BYTES
+        facets = detect_binary_facets(encoded)
+        assert facets is not None
+        assert facets.encoding is BinaryEncoding.BASE64
 
     def test_urlsafe_payload_below_gate_stays_text(self):
         encoded = _url(_strict_raw(40))
@@ -142,8 +157,8 @@ class TestUrlSafe:
     def test_padded_and_unpadded_forms_agree(self):
         encoded = _url(_strict_raw(100))  # 100 % 3 == 1 -> padded
         core = encoded.rstrip("=")
-        assert parse_json_type(encoded) is JsonType.BYTES_URL
-        assert parse_json_type(core) is JsonType.BYTES_URL
+        assert parse_json_type(encoded) is JsonType.BYTES
+        assert parse_json_type(core) is JsonType.BYTES
 
 
 def test_candidate_api_reports_alphabet():

@@ -25,7 +25,7 @@ PERF_STRICT = os.environ.get("PYTEST_PERF_STRICT", "0") == "1"
 
 # Import target functions
 from delegates.formatting.value_formatting import format_with_type
-from tree.codecs.bytes_codec import decode_bytes
+from tree.codecs.bytes_codec import decode_detected
 from tree.item_coercion import compute_editable
 from tree.types import JsonType, _looks_like_base64, parse_json_type
 
@@ -90,27 +90,27 @@ def _wrap_compute_editable_bytes(text: str) -> bool:
 
 def _wrap_compute_editable_zlib(text: str) -> bool:
     """Wrapper for compute_editable with ZLIB type."""
-    return compute_editable(JsonType.ZLIB, text, editable_blob_limit=1024 * 1024)
+    return compute_editable(JsonType.BYTES, text, editable_blob_limit=1024 * 1024)
 
 
 def _wrap_compute_editable_gzip(text: str) -> bool:
     """Wrapper for compute_editable with GZIP type."""
-    return compute_editable(JsonType.GZIP, text, editable_blob_limit=1024 * 1024)
+    return compute_editable(JsonType.BYTES, text, editable_blob_limit=1024 * 1024)
 
 
 def _wrap_decode_bytes(text: str) -> bytes:
     """Wrapper for decode_bytes with BYTES type."""
-    return decode_bytes(text, JsonType.BYTES)
+    return decode_detected(text)
 
 
 def _wrap_decode_bytes_zlib(text: str) -> bytes:
     """Wrapper for decode_bytes with ZLIB type."""
-    return decode_bytes(text, JsonType.ZLIB)
+    return decode_detected(text)
 
 
 def _wrap_decode_bytes_gzip(text: str) -> bytes:
     """Wrapper for decode_bytes with GZIP type."""
-    return decode_bytes(text, JsonType.GZIP)
+    return decode_detected(text)
 
 
 def _wrap_format_with_type_bytes(text: str) -> str:
@@ -120,12 +120,12 @@ def _wrap_format_with_type_bytes(text: str) -> str:
 
 def _wrap_format_with_type_zlib(text: str) -> str:
     """Wrapper for format_with_type with ZLIB type."""
-    return format_with_type(text, JsonType.ZLIB)
+    return format_with_type(text, JsonType.BYTES)
 
 
 def _wrap_format_with_type_gzip(text: str) -> str:
     """Wrapper for format_with_type with GZIP type."""
-    return format_with_type(text, JsonType.GZIP)
+    return format_with_type(text, JsonType.BYTES)
 
 
 # ---------------------------------------------------------------------------
@@ -139,19 +139,19 @@ class TestValidFixtures:
     def test_valid_bytes_fixture_decodes(self):
         """Valid BYTES fixture should decode successfully."""
         fixture = _make_valid_bytes_fixture()
-        result = decode_bytes(fixture, JsonType.BYTES)
+        result = decode_detected(fixture)
         assert result == b"Hello, World! This is a longer test message for base64 encoding."
 
     def test_valid_zlib_fixture_decodes(self):
         """Valid ZLIB fixture should decompress successfully."""
         fixture = _make_valid_zlib_fixture()
-        result = decode_bytes(fixture, JsonType.ZLIB)
+        result = decode_detected(fixture)
         assert result == (b"Hello, World! This is compressed data. " * 8)
 
     def test_valid_gzip_fixture_decodes(self):
         """Valid GZIP fixture should decompress successfully."""
         fixture = _make_valid_gzip_fixture()
-        result = decode_bytes(fixture, JsonType.GZIP)
+        result = decode_detected(fixture)
         assert result == (b"Hello, World! This is gzip compressed data. " * 8)
 
     def test_parse_json_type_detects_bytes(self):
@@ -164,13 +164,13 @@ class TestValidFixtures:
         """parse_json_type should detect valid zlib as ZLIB."""
         fixture = _make_valid_zlib_fixture()
         result = parse_json_type(fixture)
-        assert result == JsonType.ZLIB
+        assert result == JsonType.BYTES
 
     def test_parse_json_type_detects_gzip(self):
         """parse_json_type should detect valid gzip as GZIP."""
         fixture = _make_valid_gzip_fixture()
         result = parse_json_type(fixture)
-        assert result == JsonType.GZIP
+        assert result == JsonType.BYTES
 
     def test_compute_editable_bytes_returns_true(self):
         """compute_editable should return True for valid BYTES."""
@@ -181,13 +181,13 @@ class TestValidFixtures:
     def test_compute_editable_zlib_returns_true(self):
         """compute_editable should return True for valid ZLIB."""
         fixture = _make_valid_zlib_fixture()
-        result = compute_editable(JsonType.ZLIB, fixture, editable_blob_limit=1024 * 1024)
+        result = compute_editable(JsonType.BYTES, fixture, editable_blob_limit=1024 * 1024)
         assert result is True
 
     def test_compute_editable_gzip_returns_true(self):
         """compute_editable should return True for valid GZIP."""
         fixture = _make_valid_gzip_fixture()
-        result = compute_editable(JsonType.GZIP, fixture, editable_blob_limit=1024 * 1024)
+        result = compute_editable(JsonType.BYTES, fixture, editable_blob_limit=1024 * 1024)
         assert result is True
 
 

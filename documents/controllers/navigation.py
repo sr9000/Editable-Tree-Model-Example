@@ -758,6 +758,9 @@ class JsonTabNavigationController:
         if modifiers == Qt.KeyboardModifier.ShiftModifier:
             self._tab.editing.inline.open_type_menu_for_current_row(full=True)
             return True
+        if modifiers == Qt.KeyboardModifier.AltModifier:
+            self._tab.editing.subtypes.open_for_current_row()
+            return True
         return False
 
     def handle_insert_shortcut(self, key: int | Qt.Key, modifiers: Qt.KeyboardModifier) -> bool:

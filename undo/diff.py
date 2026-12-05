@@ -40,6 +40,12 @@ class DiffApplier:
             item.value = item._normalize_value_for_type(target)
             item.editable = item._compute_editable()
         else:
+            if isinstance(target, str) and item.json_type is JsonType.BYTES:
+                # Bytes are a value-only subtype edit: never re-infer a short
+                # base64 payload back to a plain string during replay.
+                item._apply_typed_value(JsonType.BYTES, target)
+                self.emit_row_changed(item_index)
+                return True
             if isinstance(target, str) and item.json_type in TEXT_FAMILY:
                 new_type = text_pseudotype_for(item.json_type, target)
             else:

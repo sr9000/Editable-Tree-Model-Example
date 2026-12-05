@@ -1,6 +1,6 @@
 # TODO & FIXME
 
-_Last updated: **2026-09-07**. Open work only — completed items are deleted, not
+_Last updated: **2026-12-05**. Open work only — completed items are deleted, not
 archived. Format: `- [ ] [scope] description — file:symbol`. Reference symbols,
 not line numbers: line numbers rot silently._
 
@@ -114,9 +114,11 @@ instead of re-deriving it._
   — `.github/workflows/no-reflection.yml`
 - [ ] [tests] `tests/test_value_delegate.py` — full delegate matrix: editor
   widget class per `JsonType`; `setEditorData` / `setModelData` round-trip for
-  INTEGER, mpq FLOAT/PERCENT, BOOLEAN, DATE/TIME/DATETIME/DATETIMEZONE,
-  STRING/UNICODE; dialog delegates (MULTILINE/TEXT/BYTES/ZLIB/GZIP) commit via
-  `QPersistentModelIndex` + `JsonTab.commit_set_data`.
+  INTEGER, BOOLEAN, DATE/TIME/DATETIME/DATETIMEZONE, STRING/UNICODE; dialog
+  delegates (MULTILINE/TEXT/BYTES) commit via `QPersistentModelIndex` +
+  `JsonTab.commit_set_data`, including each derived bytes content/encoding facet.
+  FLOAT/PERCENT numeric editing and conversion are covered by
+  `tests/test_numeric_type_conversion.py`.
 - [ ] [tests] `tests/test_io_roundtrip.py` — parametrized load → mutate → save →
   reload property tests against `data.json` / `data.yaml` (+ JSONL /
   YAML-multi), asserting mpq and tz-aware datetimes survive every format.
@@ -162,6 +164,10 @@ instead of re-deriving it._
 
 ## Feature follow-ups (deferred)
 
+- [ ] [theming] Remove the one-release legacy binary theme-key aliases
+  (`zlib`, `gzip`, `bytes (url)`, `zlib (url)`, `gzip (url)`) after the
+  deprecation window; they currently load as `bytes` with a warning.
+  — `themes/loader.py`
 - [ ] [secret] Persist secret kind for non-matching field names (schema-sidecar /
   metadata) so sticky secrets survive rename + reload. — `tree/item.py`,
   `io_formats/{dump,load}.py`

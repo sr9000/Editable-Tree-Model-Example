@@ -5,6 +5,69 @@ Defines how the application recognises binary payloads encoded as standard or UR
 
 ## Requirements
 
+### Requirement: Binary is one bytes type with derived facets
+
+The system SHALL expose one user-selectable `bytes` type. Each bytes value SHALL carry a content facet of `bytes`, `zlib` or `gzip` and an encoding facet of `base64` or `urlsafe`. Both facets SHALL be derived from the value and SHALL NOT be stored in the document.
+
+#### Scenario: Type selector offers one bytes entry
+
+- **WHEN** the full type selector opens
+- **THEN** it lists `bytes` once
+
+#### Scenario: Raw standard payload
+
+- **WHEN** a standard base64 payload that does not decompress is classified
+- **THEN** its type is `bytes`, its content is `bytes` and its encoding is `base64`
+
+#### Scenario: Zlib standard payload
+
+- **WHEN** a standard base64 payload decompresses with zlib
+- **THEN** its type is `bytes`, its content is `zlib` and its encoding is `base64`
+
+#### Scenario: Gzip standard payload
+
+- **WHEN** a standard base64 payload decompresses with gzip
+- **THEN** its type is `bytes`, its content is `gzip` and its encoding is `base64`
+
+#### Scenario: URL-safe raw payload
+
+- **WHEN** a URL-safe base64 payload that does not decompress is classified
+- **THEN** its type is `bytes`, its content is `bytes` and its encoding is `urlsafe`
+
+#### Scenario: URL-safe compressed payload
+
+- **WHEN** a URL-safe base64 payload decompresses with zlib or gzip
+- **THEN** its type is `bytes` and its encoding is `urlsafe`
+
+### Requirement: Binary content inference tries zlib, then gzip, then raw
+
+After a payload passes the strict class, canonical and size checks, the system SHALL attempt zlib decompression, then gzip decompression, and classify the content as raw `bytes` when neither succeeds. The encoding facet SHALL be `urlsafe` when the URL-safe alphabet was required and `base64` otherwise.
+
+#### Scenario: Zlib wins first
+
+- **WHEN** a decoded payload decompresses with zlib
+- **THEN** the content facet is `zlib`
+
+#### Scenario: Gzip is tried second
+
+- **WHEN** a decoded payload does not decompress with zlib but decompresses with gzip
+- **THEN** the content facet is `gzip`
+
+#### Scenario: Raw fallback
+
+- **WHEN** a decoded payload decompresses with neither zlib nor gzip
+- **THEN** the content facet is `bytes`
+
+#### Scenario: Standard encoding
+
+- **WHEN** a payload is valid standard base64 and also valid URL-safe base64
+- **THEN** the encoding facet is `base64`
+
+#### Scenario: URL-safe encoding
+
+- **WHEN** a payload requires the URL-safe alphabet
+- **THEN** the encoding facet is `urlsafe`
+
 ### Requirement: Binary detection requires strict classes and a canonical payload
 
 A candidate SHALL be classified as binary only when both checks pass after whitespace normalisation. The strict check requires at least one lowercase letter, one uppercase letter, one digit and one symbol (`+`, `/`, `=`). The canonical check requires that decoding the payload and re-encoding it without padding reproduces the normalised symbols exactly. The minimum size gate SHALL be measured in decoded bytes. Explicitly pinned types SHALL bypass detection.
@@ -47,7 +110,7 @@ A candidate SHALL be classified as binary only when both checks pass after white
 #### Scenario: Payload passing both checks is binary
 
 - **WHEN** a payload meets the strict class check and the canonical round-trip check and its decoded size clears the gate
-- **THEN** its inferred type is `bytes`, or the matching compressed type if it decompresses
+- **THEN** its inferred type is `bytes`, with content `zlib` or `gzip` when it decompresses and `bytes` otherwise
 
 #### Scenario: Gate counts decoded bytes
 
@@ -62,7 +125,7 @@ A candidate SHALL be classified as binary only when both checks pass after white
 #### Scenario: Padded and unpadded forms agree
 
 - **WHEN** the same payload is presented once with trailing `=` padding and once without it
-- **THEN** both forms infer the same binary type
+- **THEN** both forms infer the same binary type and content facet
 
 #### Scenario: Explicit pinning is unaffected
 
@@ -101,7 +164,7 @@ The system SHALL remove whitespace from a candidate payload before the strict ch
 #### Scenario: Wrapped compressed payload is recognised
 
 - **WHEN** a wrapped payload decompresses to zlib or gzip
-- **THEN** its inferred type is the matching compressed binary type
+- **THEN** its type is `bytes` with content `zlib` or `gzip`
 
 #### Scenario: Gate uses decoded byte length
 
@@ -113,58 +176,58 @@ The system SHALL remove whitespace from a candidate payload before the strict ch
 - **WHEN** a payload is presented inside PEM header and footer lines
 - **THEN** its inferred type remains multiline text
 
-### Requirement: URL-safe base64 has distinct binary subtypes
+### Requirement: Raw re-encode for undecodable bytes
 
-The system SHALL provide the selectable subtypes `bytes (url)`, `zlib (url)` and `gzip (url)` for payloads using the URL-safe alphabet (`-`, `_`). Detection SHALL attempt standard base64 first and URL-safe base64 second, and URL-safe candidates SHALL satisfy the same strict, canonical and size checks as standard payloads.
+When a bytes value cannot be decoded, the system SHALL offer a raw re-encode operation. It SHALL encode the current text as UTF-8 bytes and store those bytes as base64, with content `bytes` and encoding `base64`.
 
-#### Scenario: URL-safe payload is detected
+#### Scenario: Re-encode plain text
 
-- **WHEN** a valid URL-safe payload containing `-` or `_` is loaded
-- **THEN** its inferred type is `bytes (url)`
+- **WHEN** raw re-encode is applied to `hello`
+- **THEN** the stored value is `aGVsbG8=` with content `bytes` and encoding `base64`
 
-#### Scenario: URL-safe compressed payloads are detected
+#### Scenario: Facets become valid
 
-- **WHEN** a URL-safe payload decompresses to zlib or gzip
-- **THEN** its inferred type is `zlib (url)` or `gzip (url)` respectively
+- **WHEN** raw re-encode completes
+- **THEN** the value decodes successfully and normal content and encoding targets are available
 
-#### Scenario: Standard payload keeps the standard subtype
+#### Scenario: Undecodable value is not changed otherwise
 
-- **WHEN** a payload that also decodes as URL-safe is valid standard base64
-- **THEN** its inferred type is `bytes`, not `bytes (url)`
-
-#### Scenario: URL-safe payload below the gate stays text
-
-- **WHEN** a valid URL-safe payload decodes to fewer than the configured number of bytes
-- **THEN** its inferred type is `string`
-
-#### Scenario: URL-safe payload failing either check stays text
-
-- **WHEN** a URL-safe candidate fails the strict check or the canonical check
-- **THEN** its inferred type is `string`
+- **WHEN** an undecodable bytes value is opened in the subtype menu
+- **THEN** no content or encoding target is offered until raw re-encode is applied
 
 ### Requirement: Binary subtypes decode and re-encode with their own alphabet
 
-The system SHALL decode each binary subtype with its matching alphabet and decompress compressed subtypes. It SHALL re-encode with that same alphabet when the user edits a value, attaches a file, or switches between binary subtypes. Whitespace-wrapped input SHALL be written back as a single normalised line.
+The system SHALL decode a bytes value with the alphabet of its encoding facet and decompress it when its content facet is `zlib` or `gzip`. It SHALL re-encode using the current alphabet and content facet when the user edits a value, attaches a file, or changes a facet. Whitespace-wrapped input SHALL be written back as a single normalised line.
 
 #### Scenario: Attaching a file produces URL-safe text
 
-- **WHEN** a file is attached to a `bytes (url)` value
+- **WHEN** a file is attached to a bytes value whose encoding facet is `urlsafe`
 - **THEN** the resulting value uses the URL-safe alphabet
 
 #### Scenario: Saving decodes URL-safe text
 
-- **WHEN** Save as is used on a `bytes (url)` value
+- **WHEN** Save as is used on a URL-safe bytes value
 - **THEN** the written bytes equal the original decoded bytes
 
 #### Scenario: Editing re-encodes with the subtype alphabet
 
-- **WHEN** a `bytes (url)` value is edited and committed
+- **WHEN** a URL-safe bytes value is edited and committed
 - **THEN** the stored text is URL-safe encoded
 
 #### Scenario: Switching subtypes preserves content
 
-- **WHEN** a value is switched from `bytes` to `gzip (url)` and back
-- **THEN** the decoded bytes are preserved and each stored form uses the target subtype's alphabet and compression
+- **WHEN** a value is switched from `bytes` to `gzip` and back
+- **THEN** the decoded bytes are preserved and each stored form uses the target content facet
+
+#### Scenario: Switching content preserves decoded bytes
+
+- **WHEN** content is changed from `bytes` to `gzip` and back
+- **THEN** the decoded bytes are preserved and each stored form uses the target content
+
+#### Scenario: Switching encoding preserves decoded bytes
+
+- **WHEN** encoding is changed from `base64` to `urlsafe`
+- **THEN** the decoded bytes are preserved and the stored text uses the URL-safe alphabet
 
 #### Scenario: Wrapped input is saved unwrapped
 
@@ -173,36 +236,36 @@ The system SHALL decode each binary subtype with its matching alphabet and decom
 
 ### Requirement: Binary subtypes are consistent across the interface
 
-All six binary types SHALL be user-selectable, SHALL be displayed using the same decoded preview as their standard counterparts, SHALL report their decoded size in the status bar, and SHALL enable the Attach from and Save as actions.
+The `bytes` type SHALL be user-selectable, SHALL be displayed with the decoded preview, SHALL report its decoded size in the status bar, and SHALL enable Attach from and Save as for every content and encoding combination.
 
 #### Scenario: Type combobox lists URL-safe subtypes
 
 - **WHEN** the type combobox is opened
-- **THEN** it offers `bytes (url)`, `zlib (url)` and `gzip (url)` in addition to the existing binary types
+- **THEN** it offers one `bytes` entry and no separate zlib, gzip or URL-safe entries
 
 #### Scenario: URL-safe values show a decoded preview
 
-- **WHEN** a `bytes (url)` value is painted
+- **WHEN** a URL-safe bytes value is painted
 - **THEN** the preview shows the decoded content
 
 #### Scenario: Status bar reports decoded size
 
-- **WHEN** a URL-safe binary value is selected
+- **WHEN** a bytes value is selected
 - **THEN** the status bar reports its decoded byte count
 
 #### Scenario: File actions are enabled
 
-- **WHEN** the context menu is opened on a URL-safe binary value
+- **WHEN** the context menu is opened on a bytes value
 - **THEN** Attach from and Save as are enabled
 
 ### Requirement: The inference fixture corpus defines expected behaviour
 
-The repository SHALL include a fixture corpus covering true positives (standard and URL-safe), false positives, whitespace-wrapped inputs, intentional strict misses, gate-dependent and ambiguous inputs, and the automated suite SHALL assert the inferred type of every non-ambiguous entry.
+The repository SHALL include a fixture corpus covering true positives (standard and URL-safe), false positives, whitespace-wrapped inputs, intentional strict misses, gate-dependent and ambiguous inputs, and the automated suite SHALL assert the inferred type and facets of every non-ambiguous entry.
 
 #### Scenario: True positives stay binary
 
 - **WHEN** the suite runs against the true-positive entries
-- **THEN** each entry infers the expected binary subtype
+- **THEN** each entry infers `bytes` with the expected content and encoding facets
 
 #### Scenario: False positives stay text
 
@@ -212,7 +275,7 @@ The repository SHALL include a fixture corpus covering true positives (standard 
 #### Scenario: False negatives become binary
 
 - **WHEN** the suite runs against the false-negative entries
-- **THEN** each entry infers the expected binary subtype
+- **THEN** each entry infers `bytes` with the expected content and encoding facets
 
 #### Scenario: Intentional misses stay text
 
@@ -222,4 +285,4 @@ The repository SHALL include a fixture corpus covering true positives (standard 
 #### Scenario: Ambiguous entries are tracked
 
 - **WHEN** the suite runs against an ambiguous entry
-- **THEN** its recorded classification is asserted so a future change to it is visible
+- **THEN** its recorded classification and facets are asserted so a future change to them is visible

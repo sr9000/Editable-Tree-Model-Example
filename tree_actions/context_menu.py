@@ -5,8 +5,8 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QComboBox, QFileDialog, QMenu, QMessageBox, QTreeView
 
 from state.edit_limits import get_attach_file_warning_limit_bytes
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
-from tree.types import JsonType, is_binary
+from tree.codecs.bytes_codec import decode_detected, detect_binary_facets, encode_bytes
+from tree.types import BinaryContent, BinaryEncoding, BinaryFacets, JsonType, is_binary
 from tree_actions._tab_lookup import find_owning_tab
 from tree_actions.clipboard import copy_selection, copy_selection_value_only, copy_selection_with_name
 from tree_actions.field_case import FIELD_CASE_LABELS, FIELD_CASE_ORDER
@@ -241,6 +241,18 @@ def _add_switch_case_submenu(menu: QMenu, title: str, tree_view: QTreeView, *, r
         )
 
 
+def _add_subtype_submenu(menu: QMenu, tree_view: QTreeView, rows: list) -> None:
+    tab = _find_enter_edit_target(tree_view)
+    if tab is None or tab.editability.is_read_only or not rows:
+        return
+    options = tab.editing.subtypes.options_for_rows(rows)
+    if not options:
+        return
+    submenu = menu.addMenu("Subtype")
+    if not tab.editing.subtypes.populate_menu(submenu, rows, options):
+        menu.removeAction(submenu.menuAction())
+
+
 def _add_navigation_submenu(menu: QMenu, tree_view: QTreeView, *, has_selection: bool) -> None:
     tab = _find_enter_edit_target(tree_view)
     if tab is None:
@@ -360,7 +372,10 @@ def attach_base64_from_file(tree_view: QTreeView) -> bool:
 
     try:
         raw = path.read_bytes()
-        encoded = encode_bytes(raw, item.json_type)
+        facets = detect_binary_facets(item.value if isinstance(item.value, str) else "")
+        if facets is None:
+            facets = BinaryFacets(BinaryContent.BYTES, BinaryEncoding.BASE64)
+        encoded = encode_bytes(raw, facets.content, facets.encoding)
     except OSError as exc:
         _status_message(tree_view, f"Attach failed: {exc}", 4000)
         QMessageBox.warning(tree_view, "Attach failed", f"Could not open file:\n{path}\n\n{exc}")
@@ -389,7 +404,7 @@ def save_base64_as_file(tree_view: QTreeView) -> bool:
     path = Path(file_path)
 
     try:
-        raw = decode_bytes(item.value, item.json_type)
+        raw = decode_detected(item.value)
         path.write_bytes(raw)
     except Exception as exc:
         _status_message(tree_view, f"Save failed: {exc}", 4000)
@@ -538,6 +553,9 @@ def show_context_menu(tree_view: QTreeView, position: QPoint, *, execute: bool =
             paste_menu.insertSeparator(paste_menu.actions()[top_actions])
         if placement_actions and _replace is not None:
             paste_menu.addSeparator()
+
+    # Subtype targets live after the Paste group and only on name/value cells.
+    _add_subtype_submenu(context_menu, tree_view, selected_rows)
 
     # ------------------------------------------------------------------
     # Insert submenu (fresh empty node) — smart + explicit placements

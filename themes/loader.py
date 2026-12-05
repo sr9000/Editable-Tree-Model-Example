@@ -42,17 +42,29 @@ _TYPE_KEYS: dict[str, JsonType] = {
     "datetimeutc": JsonType.DATETIMEUTC,
     "datetimezone": JsonType.DATETIMEZONE,
     "bytes": JsonType.BYTES,
-    "zlib": JsonType.ZLIB,
-    "gzip": JsonType.GZIP,
-    "bytes_url": JsonType.BYTES_URL,
-    "zlib_url": JsonType.ZLIB_URL,
-    "gzip_url": JsonType.GZIP_URL,
     "rgb": JsonType.COLOR_RGB,
     "rgba": JsonType.COLOR_RGBA,
     "null": JsonType.NULL,
     "object": JsonType.OBJECT,
     "array": JsonType.ARRAY,
 }
+
+
+# Legacy binary theme keys accepted for one release.  They aliased the six
+# binary JsonType members; now they all select the single ``bytes`` style.
+_LEGACY_BINARY_KEYS = frozenset({"zlib", "gzip", "bytes_url", "zlib_url", "gzip_url"})
+
+
+def _resolve_type_key(raw_key: str, *, context: str) -> JsonType | None:
+    key = raw_key.casefold()
+    if key in _LEGACY_BINARY_KEYS:
+        LOGGER.warning(
+            "Theme %s key '%s' is deprecated; use 'bytes' (content and encoding are derived facets)",
+            context,
+            raw_key,
+        )
+        return JsonType.BYTES
+    return _TYPE_KEYS.get(key)
 
 
 class ThemeLoadError(ValueError):
@@ -234,7 +246,7 @@ def _merge_types(types_data: dict[str, Any], base: ThemeSpec) -> dict[JsonType, 
             LOGGER.warning("Theme type key %r is not a string; ignoring", raw_key)
             continue
 
-        json_type = _TYPE_KEYS.get(raw_key.casefold())
+        json_type = _resolve_type_key(raw_key, context="type")
         if json_type is None:
             LOGGER.warning("Unknown JsonType key in theme: %s", raw_key)
             continue
@@ -279,7 +291,7 @@ def _parse_icons_block(data: dict[str, Any], *, base_dir: Path | None) -> tuple[
         if not isinstance(raw_key, str):
             LOGGER.warning("Theme icon map key %r is not a string; ignoring", raw_key)
             continue
-        json_type = _TYPE_KEYS.get(raw_key.casefold())
+        json_type = _resolve_type_key(raw_key, context="icon")
         if json_type is None:
             LOGGER.warning("Unknown JsonType key in icons.map: %s", raw_key)
             continue

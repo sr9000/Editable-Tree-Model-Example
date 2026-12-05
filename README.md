@@ -93,7 +93,8 @@ tab.
 - Context menu adapts to the selection — disabled actions are hidden
   rather than greyed; **Expand / Collapse Recursively** scopes to
   the selected subtree (or the whole document when the root is
-  selected).
+  selected). A **Subtype** submenu after the Paste group offers the
+  same derived targets as `Alt+T`.
 - Undo/redo and a **History** dialog powered by Qt's `QUndoStack`.
 
 ### Tabs and files
@@ -127,14 +128,69 @@ The app infers and displays a `JsonType` for each value. Common kinds:
 - Secrets: single-line and multiline values are masked in the tree.
 - Dates: date, time, naive datetime, timezone datetime, UTC `Z`
   datetime.
-- Binary: bytes, zlib, gzip and the URL-safe `bytes (url)`,
-  `zlib (url)`, `gzip (url)` variants, stored as base64 text.
+- Binary: one `bytes` type stored as base64 text; its content
+  (`bytes`, `zlib`, `gzip`) and encoding (`base64`, `urlsafe`) are
+  derived facets shown in the reader.
 - Colors: `rgb` / `rgba` hex values with swatch previews.
 - Structure: object, array, null, boolean.
 
 Specialized editors include arbitrary-precision spin boxes, segmented
 datetime editing, multiline and hex dialogs, masked secret editors,
 and a color dialog.
+
+Changing a row's type among integer, float and percent converts the value
+instead of resetting it. Integer → percent divides by 100 (`3` stores
+`0.03` and reads `3%`); percent → integer multiplies by 100 and truncates
+toward zero (`33.33%` stores `33`); float ↔ percent keeps the value (`1.2`
+reads `120%`). Sign and values outside `0..100%` survive, so `150` becomes
+`150%` and back to `150`. A string rational is rounded through Python float
+precision when it changes to float or percent (`1/3` stores
+`0.3333333333333333`), while a terminating rational stays exact (`1/8`
+stores `0.125`). A numeric type change is one undo step.
+
+Float and percent editors accept decimal or scientific text only and
+reject `a/b` rational entry. They show the full stored value rather than the
+preview's rounding: `0.123456789` opens as `12.3456789%` while the preview
+reads `12.35%`, and a long float keeps every digit. A percent editor's range
+expands to include the current value, so a converted `120%` opens as `120`
+and commits unchanged even though ordinary entry still defaults to `0..100`.
+Fractional text such as `1/3` is still accepted by YAML and other parser
+paths; only the float and percent editors reject it.
+
+### Value display
+
+Quiet defaults are muted in the value cell: `null`, empty text, empty
+arrays and objects, zero integers and floats, `false`, zero percents and
+midnight times use the theme's null foreground and italic. Empty text
+renders as `""`; empty containers render as `[]` and `{}`; non-empty
+containers keep their child count and preview. Negative integers and
+negative fractional floats keep the normal style, negative round floats
+mute only their trailing `.0`, and noon (`12:00`) stays normal.
+
+Round floats mute only their trailing `.0`. A zoned datetime with a
+meaningful non-zero offset paints normally; only the redundant `+00:00`,
+a midnight component (`T00:00:00`), or a UTC midnight (`T` to the end) is
+muted, leaving the rest of the value in its type style.
+
+The Type cell names the derived interpretation when one exists, such as
+`round float`, `negative round`, `midnight time`, `noontime`, `zero
+integer`, `false boolean`, `empty array`, `midnight date`, `dt+utc_midnight`,
+`dt+timezone` or `zlib (url)`. Percent fractions use unicode glyphs:
+an exact terminating fraction reads `percent ½` and a close repeating
+fraction reads `percent ~⅓`. Ordinary values keep their family label, and
+the label is display-only — the type combo and saved output still use the
+stored type.
+
+Float previews keep every stored digit and may use exact exponent notation.
+Percent previews show at most two decimals at or above `1%` (`33.33%`,
+`123.46%`) and the full stored fraction below `1%` (`0.0123456789%`);
+zero renders as `0%`.
+
+Muting is display-only and yields to context. A selected row uses the
+selection foreground, a validation error or warning uses the validation
+foreground and badge, and whitespace-only strings, zero currency or units
+numbers and raw numeric values are never muted. When a theme defines no
+null foreground, muted text falls back to the palette's base foreground.
 
 ### Validation
 
@@ -201,8 +257,9 @@ Warning Limits ▸ Base64 inference minimum bytes…** and counts decoded
 payload bytes. Inferred types are recomputed when a file is loaded; pin
 a type explicitly to override detection.
 
-1. Select a `bytes`, `zlib`, `gzip`, `bytes (url)`, `zlib (url)` or
-   `gzip (url)` value.
+1. Select a `bytes` value. Its content (`bytes`, `zlib`, `gzip`) and
+   encoding (`base64`, `urlsafe`) are derived from the stored text, not
+   separate types.
 2. Right-click the row.
 3. Use **Attach from…** to encode a file into the cell, or **Save
    as…** to decode the cell to disk.
@@ -243,12 +300,48 @@ prefix list, use **File ▸ Secret word prefixes…**.
 - Structural jumps are disabled while the filter contains text; Up/Down,
   PgUp/PgDn and the ten-row jumps still work there.
 
-### Choose a type from the keyboard
+### Choose a type or subtype from the keyboard
 
 With the tree focused and no cell editor open, `t` opens a short type
 menu (integer, float, string, multiline, boolean, object, array, null).
 `Shift+T` opens the full selector, including UTF-8 text, secret text,
 date/time, binary and RGB/RGBA types.
+
+`Alt+T` opens the flat **subtype target** menu for the current row
+without moving the current cell. It stays available while the filter is
+active and is hidden for the root row, read-only documents, open inline
+editors, and rows with no applicable target. The same menu appears as
+the **Subtype** context submenu after the Paste group on editable name
+and value cells.
+
+Targets are derived from the row's family, never stored:
+
+| Family | Targets |
+|:---|:---|
+| Integer | `Zero`, `Negate`, `Null` |
+| Float | `Zero`, `Round`, `Round negative`, `Negate`, `Null` |
+| Percent | `Zero`, `Inverse`, the 18 catalog fractions, `Null` |
+| Text | `Empty`, `Null` |
+| Boolean | `False`, `Null` |
+| Date | `1st`, `Last day`, `Leap day` (leap years only), `Null` |
+| Time | `Midnight`, `Noon`, `Zero sub-second`, `Null` |
+| Datetime | `Midnight`; zoned values also get `UTC timezone` and `Midnight UTC` |
+| Bytes | `bytes`, `zlib`, `gzip`, `base64`, `urlsafe`, and `Raw re-encode` for undecodable values |
+| Array / object | `Clear`, `Null` |
+
+State targets form one exclusive set: at most one is current, drawn with a
+radio indicator by styles that support it, and with a leading `✔` on the
+bare label where they do not. `Negate`, `Inverse`, `Round negative`,
+`Clear` and `Raw re-encode` are actions: they stay plain, never checked and
+never carry a state marker. A multi-selection offers only targets shared by
+every selected row, and disagreement marks no state target. Leaves from
+different families still share `Null`.
+Containers offer `Clear` for any mix of arrays and objects but never
+`Null` unless a single container is selected; `Clear` is disabled when
+every selected container is empty. Clearing or nulling a container with
+children asks once before dropping them, and every multi-row target is
+one undo step. Fraction assignments with repeating decimals are stored
+to two decimal places of percentage (`1/3` stores `0.3333`).
 
 ### Reload a file edited externally
 
@@ -284,7 +377,7 @@ Overwrite to save your edits over disk, or Cancel.
 | `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` | Up / down ten visible rows                           |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→`    | Parent mode: active parent up / down a level                 |
 | `↑` / `↓` in parent mode       | Previous / next sibling of the active parent                 |
-| `t` / `Shift+T`                | Basic type menu / full type selector                         |
+| `t` / `Shift+T` / `Alt+T`      | Basic type menu / full type selector / subtype targets       |
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move selection up / down                                    |
 | `Ctrl+Alt+↑` / `Ctrl+Alt+↓`    | Promote selection out of its parent                          |
 | `Ctrl+Alt+S`                   | Sort keys under selected object                              |

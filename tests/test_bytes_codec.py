@@ -4,10 +4,10 @@ import base64
 
 import pytest
 
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
+from tree.codecs.bytes_codec import decode_bytes, decode_detected, detect_binary_facets, encode_bytes
 from tree.inference_limits import canonical_core, canonical_round_trip, decode_core, normalize_encoded_text
 from tree.item_coercion import compute_editable
-from tree.types import JsonType
+from tree.types import BinaryContent, BinaryEncoding, JsonType
 
 
 def test_normalize_removes_ascii_whitespace():
@@ -59,70 +59,78 @@ def test_urlsafe_canonical_round_trip():
     assert canonical_round_trip(payload, urlsafe=False) is False
 
 
-@pytest.mark.parametrize(
-    "json_type",
-    [
-        JsonType.BYTES,
-        JsonType.ZLIB,
-        JsonType.GZIP,
-        JsonType.BYTES_URL,
-        JsonType.ZLIB_URL,
-        JsonType.GZIP_URL,
-    ],
-)
-def test_encode_decode_round_trip_for_every_binary_type(json_type):
+@pytest.mark.parametrize("content", list(BinaryContent))
+@pytest.mark.parametrize("encoding", list(BinaryEncoding))
+def test_encode_decode_round_trip_for_every_facet_combination(content, encoding):
     raw = b"binary payload " * 10
-    encoded = encode_bytes(raw, json_type)
-    assert decode_bytes(encoded, json_type) == raw
+    encoded = encode_bytes(raw, content, encoding)
+    assert decode_bytes(encoded, content, encoding) == raw
+    assert decode_detected(encoded) == raw
+
+
+@pytest.mark.parametrize("content", list(BinaryContent))
+@pytest.mark.parametrize("encoding", list(BinaryEncoding))
+def test_detection_recovers_every_facet_combination(content, encoding):
+    raw = b"compressible binary payload " * 20
+    encoded = encode_bytes(raw, content, encoding)
+    facets = detect_binary_facets(encoded)
+    assert facets is not None
+    assert facets.content is content
+    # A URL-safe payload with no '-' or '_' is also valid standard base64;
+    # detection intentionally prefers the standard alphabet there.
+    if encoding is BinaryEncoding.URLSAFE and not any(ch in encoded for ch in "-_"):
+        assert facets.encoding is BinaryEncoding.BASE64
+    else:
+        assert facets.encoding is encoding
 
 
 def test_standard_and_urlsafe_alphabets_are_distinct():
     raw = b"\xfb\xff" * 40
-    standard = encode_bytes(raw, JsonType.BYTES)
-    urlsafe = encode_bytes(raw, JsonType.BYTES_URL)
+    standard = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
+    urlsafe = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.URLSAFE)
     assert "+" in standard and "/" in standard
     assert "-" in urlsafe and "_" in urlsafe
-    assert decode_bytes(standard, JsonType.BYTES) == raw
-    assert decode_bytes(urlsafe, JsonType.BYTES_URL) == raw
+    assert decode_bytes(standard, BinaryContent.BYTES, BinaryEncoding.BASE64) == raw
+    assert decode_bytes(urlsafe, BinaryContent.BYTES, BinaryEncoding.URLSAFE) == raw
 
 
 def test_decode_rejects_mismatched_alphabet():
     raw = b"\xfb\xff" * 40
-    urlsafe = encode_bytes(raw, JsonType.BYTES_URL)
+    urlsafe = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.URLSAFE)
     with pytest.raises(ValueError):
-        decode_bytes(urlsafe, JsonType.BYTES)
+        decode_bytes(urlsafe, BinaryContent.BYTES, BinaryEncoding.BASE64)
 
 
 def test_decode_accepts_wrapped_and_unpadded_payloads():
     raw = b"a" * 40
-    encoded = encode_bytes(raw, JsonType.BYTES)
+    encoded = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     core = encoded.rstrip("=")
     wrapped = "\n".join(core[i : i + 20] for i in range(0, len(core), 20))
-    assert decode_bytes(wrapped, JsonType.BYTES) == raw
-    assert decode_bytes(core, JsonType.BYTES) == raw
+    assert decode_detected(wrapped) == raw
+    assert decode_detected(core) == raw
 
 
 def test_compressed_variants_decompress():
     raw = b"compressible data " * 20
-    for json_type in (JsonType.ZLIB, JsonType.ZLIB_URL, JsonType.GZIP, JsonType.GZIP_URL):
-        encoded = encode_bytes(raw, json_type)
-        assert decode_bytes(encoded, json_type) == raw
+    for content in (BinaryContent.ZLIB, BinaryContent.GZIP):
+        encoded = encode_bytes(raw, content, BinaryEncoding.BASE64)
+        assert decode_detected(encoded) == raw
 
 
 class TestComputeEditable:
     def test_wrapped_payload_is_editable(self):
         raw = b"a" * 40
-        core = encode_bytes(raw, JsonType.BYTES).rstrip("=")
+        core = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64).rstrip("=")
         wrapped = "\n".join(core[i : i + 20] for i in range(0, len(core), 20))
         assert compute_editable(JsonType.BYTES, wrapped, 0) is True
 
     def test_unpadded_payload_is_editable(self):
-        core = encode_bytes(b"a" * 40, JsonType.BYTES).rstrip("=")
+        core = encode_bytes(b"a" * 40, BinaryContent.BYTES, BinaryEncoding.BASE64).rstrip("=")
         assert compute_editable(JsonType.BYTES, core, 0) is True
 
     def test_urlsafe_payload_is_editable(self):
-        encoded = encode_bytes(b"\xfb\xff" * 40, JsonType.BYTES_URL)
-        assert compute_editable(JsonType.BYTES_URL, encoded, 0) is True
+        encoded = encode_bytes(b"\xfb\xff" * 40, BinaryContent.BYTES, BinaryEncoding.URLSAFE)
+        assert compute_editable(JsonType.BYTES, encoded, 0) is True
 
     def test_malformed_payload_is_not_editable(self):
         assert compute_editable(JsonType.BYTES, "QU!D", 0) is False

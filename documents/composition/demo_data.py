@@ -53,8 +53,8 @@ def build_demo_data() -> dict[str, Any]:
         "ws unicode": " \u00a0 ",
         "ws multiline": "  \n  ",
         "ws text": " \u00a0\n ",
-        # URL-safe binary variants (base64url alphabet).
-        "bytes (url)": base64.urlsafe_b64encode(_URL_SAFE_RAW).decode(),
-        "zlib (url)": base64.urlsafe_b64encode(zlib.compress(_URL_SAFE_RAW)).decode(),
-        "gzip (url)": base64.urlsafe_b64encode(gzip.compress(_URL_SAFE_RAW)).decode(),
+        # URL-safe binary variants (base64url alphabet) of the one bytes type.
+        "bytes urlsafe": base64.urlsafe_b64encode(_URL_SAFE_RAW).decode(),
+        "zlib urlsafe": base64.urlsafe_b64encode(zlib.compress(_URL_SAFE_RAW)).decode(),
+        "gzip urlsafe": base64.urlsafe_b64encode(gzip.compress(_URL_SAFE_RAW)).decode(),
     }

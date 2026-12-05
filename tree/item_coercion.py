@@ -1,6 +1,7 @@
 import base64
 import binascii
 import datetime
+import math
 import zlib
 from typing import Any
 
@@ -15,7 +16,7 @@ from core.raw_numeric import REASON_UNKNOWN, RawNumericValue, raw_numeric_text_i
 from core.safe_mpq import parse_mpq, safe_mpq_from_any
 from mpq2py import mpq_serialization
 from settings import NUMBER_AFFIX_MAX_LEN
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
+from tree.codecs.bytes_codec import decode_detected, detect_binary_facets, encode_bytes
 from tree.codecs.color_codec import normalize_color_string
 from tree.stubs import (
     stub_bytes_raw,
@@ -27,7 +28,7 @@ from tree.stubs import (
     stub_percent,
     stub_string,
 )
-from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, JsonType, is_binary, is_urlsafe, standard_equivalent
+from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, BinaryContent, BinaryEncoding, JsonType, is_binary
 from units.number_affix import AffixKind, NumberAffix, format_number_affix, parse_number_affix
 
 # ---------------------------------------------------------------------------
@@ -312,11 +313,39 @@ def _try_parse_temporal(json_type: JsonType, value: Any, *, allow_expensive: boo
 def _looks_valid_for(json_type: JsonType, value: str) -> bool:
     """Return True iff *value* is a valid encoded representation for *json_type*."""
 
-    try:
-        decode_bytes(value, json_type)
-        return True
-    except Exception:
+    if not is_binary(json_type):
         return False
+    return detect_binary_facets(value) is not None
+
+
+# ---------------------------------------------------------------------------
+# Numeric helpers (numeric type conversion)
+# ---------------------------------------------------------------------------
+
+
+def _has_finite_decimal_expansion(value: mpq) -> bool:
+    """True iff the rational has a terminating decimal spelling."""
+    denominator = value.denominator
+    while denominator % 2 == 0:
+        denominator //= 2
+    while denominator % 5 == 0:
+        denominator //= 5
+    return denominator == 1
+
+
+def _round_through_float(value: mpq) -> mpq | None:
+    """Normalise *value* to the decimal spelling of its Python float.
+
+    Returns ``None`` when the float is not finite, so callers can keep their
+    raw-numeric or reject path instead of storing an infinity.
+    """
+    try:
+        as_float = float(value)
+    except (OverflowError, ValueError):
+        return None
+    if not math.isfinite(as_float):
+        return None
+    return mpq(str(as_float))
 
 
 # ---------------------------------------------------------------------------
@@ -419,6 +448,13 @@ def coerce_value_for_type(
             return True, bool(value)
 
         case JsonType.INTEGER:
+            if old_type is JsonType.PERCENT:
+                # A percent stores a ratio, while an integer is a count of
+                # percentage points. Truncate toward zero after scaling.
+                q = _to_mpq_or_none(value)
+                if q is None:
+                    return (False, None) if strict else (True, stub_integer())
+                return True, int(q * 100)
             if isinstance(value, NumberAffix):
                 truncated = _int_from_truncated(value.number)
                 if truncated is None:
@@ -431,11 +467,11 @@ def coerce_value_for_type(
                 # Keep temporal transitions safe: if temporal parsing fails,
                 # use the normal fallback path instead of reinterpreting raw digits.
                 return (False, None) if strict else (True, stub_integer())
-            # bytes-family → decoded length is a meaningful integer
+            # bytes → decoded length is a meaningful integer
             if isinstance(value, str) and is_binary(old_type):
 
                 try:
-                    return True, len(decode_bytes(value, old_type))
+                    return True, len(decode_detected(value))
                 except Exception:
                     pass
             try:
@@ -464,7 +500,15 @@ def coerce_value_for_type(
             if isinstance(value, str):
                 result = parse_mpq(value)
                 if result.value is not None:
-                    return True, result.value
+                    q = result.value
+                    if not _has_finite_decimal_expansion(q):
+                        rounded = _round_through_float(q)
+                        if rounded is None:
+                            if raw_numeric_text_is_acceptable(value):
+                                return True, RawNumericValue(raw=value, reason=REASON_UNKNOWN)
+                            return (False, None) if strict else (True, stub_float())
+                        q = rounded
+                    return True, q
                 if raw_numeric_text_is_acceptable(value):
                     return True, RawNumericValue(raw=value, reason=result.reason or REASON_UNKNOWN)
             q = _to_mpq_or_none(value)
@@ -474,8 +518,26 @@ def coerce_value_for_type(
 
         case JsonType.PERCENT:
             v = _to_mpq_or_none(value)
-            if v is not None and 0 <= v <= 1:
-                return True, v
+            if isinstance(value, str) and v is not None and not _has_finite_decimal_expansion(v):
+                rounded = _round_through_float(v)
+                if rounded is None:
+                    return (False, None) if strict else (True, stub_percent())
+                v = rounded
+            if v is not None:
+                if old_type is JsonType.INTEGER:
+                    # An integer counts percentage points; a percent stores a
+                    # ratio. Preserve sign and values outside 0..100%.
+                    return True, v / 100
+                if old_type is JsonType.FLOAT:
+                    # A float is already a ratio; keep it verbatim.
+                    return True, v
+                if not isinstance(value, str):
+                    # Stored percents are ratios; ``0..100%`` is an editor
+                    # input convention, not a storage restriction. Converted
+                    # out-of-range values must stay editable.
+                    return True, v
+                if 0 <= v <= 1:
+                    return True, v
             return (False, None) if strict else (True, stub_percent())
 
         case JsonType.INTEGER_CURRENCY | JsonType.INTEGER_UNITS:
@@ -539,11 +601,11 @@ def coerce_value_for_type(
                     return True, str(value.number)
             if isinstance(value, bool):
                 return True, "true" if value else "false"
-            # Bytes-family → decode and surface the underlying text when printable.
+            # Bytes → decode and surface the underlying text when printable.
             if isinstance(value, str) and is_binary(old_type):
 
                 try:
-                    raw = decode_bytes(value, old_type)
+                    raw = decode_detected(value)
                 except Exception:
                     raw = None
                 if raw is not None:
@@ -569,35 +631,30 @@ def coerce_value_for_type(
                 return True, parsed
             return True, _now_for_type(json_type)
 
-        # 3.4: encode-on-switch; use old_type for lossless cross-format re-encoding
+        # Encode-on-switch. Content and encoding are derived facets; a value
+        # that already decodes is kept verbatim, while anything else becomes a
+        # raw base64 payload.
         case _ if is_binary(json_type):
 
             if value is None:
-                return (True, "") if strict else (True, encode_bytes(stub_bytes_raw(), json_type))
-            # 1) already a valid encoded string for the requested kind → keep,
-            #    unless a URL-safe target still carries standard-only symbols.
+                return (
+                    (True, "")
+                    if strict
+                    else (True, encode_bytes(stub_bytes_raw(), BinaryContent.BYTES, BinaryEncoding.BASE64))
+                )
             if isinstance(value, str) and _looks_valid_for(json_type, value):
-                if not (is_urlsafe(json_type) and ("+" in value or "/" in value)):
-                    return True, value
-            # 2) re-encode from a known binary source, or from standard base64
-            #    when the target is the URL-safe variant.
-            if isinstance(value, str) and value:
-                source_type = old_type if is_binary(old_type) else standard_equivalent(json_type)
-                if _looks_valid_for(source_type, value):
-                    try:
-                        raw = decode_bytes(value, source_type)
-                        return True, encode_bytes(raw, json_type)
-                    except Exception:
-                        pass
-            # 3) raw bytes → encode
+                return True, value
             if isinstance(value, (bytes, bytearray, memoryview)):
-                return True, encode_bytes(bytes(value), json_type)
-            # 4) fallback: encode text representation as UTF-8
+                return True, encode_bytes(bytes(value), BinaryContent.BYTES, BinaryEncoding.BASE64)
             if isinstance(value, str):
                 if not value:
-                    return (True, "") if strict else (True, encode_bytes(stub_bytes_raw(), json_type))
-                return True, encode_bytes(value.encode("utf-8"), json_type)
-            return True, encode_bytes(str(value).encode("utf-8"), json_type)
+                    return (
+                        (True, "")
+                        if strict
+                        else (True, encode_bytes(stub_bytes_raw(), BinaryContent.BYTES, BinaryEncoding.BASE64))
+                    )
+                return True, encode_bytes(value.encode("utf-8"), BinaryContent.BYTES, BinaryEncoding.BASE64)
+            return True, encode_bytes(str(value).encode("utf-8"), BinaryContent.BYTES, BinaryEncoding.BASE64)
 
         case JsonType.ARRAY:
             if isinstance(value, list):
@@ -634,8 +691,7 @@ def compute_editable(json_type: JsonType, value: Any, editable_blob_limit: int) 
             case _ if is_binary(json_type):
                 if not isinstance(value, str):
                     return False
-                decode_bytes(value, json_type)
-                return True
+                return detect_binary_facets(value) is not None
             case _:
                 return True
     except (binascii.Error, zlib.error, OSError, ValueError, TypeError):

@@ -13,6 +13,7 @@ from documents.states.editing.command_dispatcher import CommandDispatcher
 from documents.states.editing.context import EditingContext
 from documents.states.editing.inline_edit_controller import InlineEditController
 from documents.states.editing.move_view_state import MoveViewState
+from documents.states.editing.subtype_controller import SubtypeController
 from documents.states.editing.tree_actions import ACTIONS as _ACTIONS
 from documents.states.editing.tree_actions import TreeAction
 from state.affix_mru import AffixMRU
@@ -45,6 +46,7 @@ class EditingController(QObject):
         context = replace(context, move_view_state=self._move)
         self._inline = InlineEditController(context)
         self._commands = CommandDispatcher(context)
+        self._subtypes = SubtypeController(context)
         self._diff_applier = DiffApplier(tab)
 
     # ----- collaborators (use these directly; no more pass-through forwards) -----
@@ -57,6 +59,11 @@ class EditingController(QObject):
     def inline(self) -> InlineEditController:
         """Inline edit lifecycle (type-change reopen, enter-to-edit, combo popup)."""
         return self._inline
+
+    @property
+    def subtypes(self) -> SubtypeController:
+        """Keyboard and context-menu subtype target controller."""
+        return self._subtypes
 
     @property
     def move(self) -> MoveViewState:

@@ -2,9 +2,9 @@
 
 _This is a condensed index and architectural summary. LLM agents should refer to direct source files for implementation
 details._
-**Last updated:** 2026-09-07 (added §12 Packaging: corrected `packaging/docker/` and
-`packaging/windows/` accuracy after a Windows/macOS local-build investigation;
-see `agents/todo-n-fixme.md`).
+**Last updated:** 2026-12-05 (added derived value subtypes, muted presentation,
+the shared formatter, and the `Alt+T` / context `Subtype` target catalog; see
+`openspec/changes/archive/` for the `value-subtypes` change).
 
 ## 1) High-level Purpose
 
@@ -25,10 +25,11 @@ Model".
 | **Document Seams**  | `documents/seams/mutation_gateway.py`, `documents/seams/document_protocol.py`                                   |
 | **Tree Data Model** | `tree/model.py`, `tree/item.py`, `tree/filter_proxy.py`                                                         |
 | **Type System**     | `tree/types.py` (Definitions), `tree/item_coercion.py` (Conversion)                                             |
+| **Value Subtypes**  | `tree/subtypes.py` (pure classifier), `tree/formatting/value_view.py` (text + muted spans)                      |
 | **Editor Widgets**  | `editors/factory.py` (dispatch), `editors/inline/`, `editors/windowed/`                                         |
 | **Delegates**       | `delegates/value.py` (paint + createEditor → editors.factory), `delegates/formatting/`                          |
 | **Undo System**     | `undo/commands.py` (Operations), `undo/diff.py` (Surgical replay + RAW_FLOAT routing)                            |
-| **Structural Ops**  | `tree_actions/` (Clipboard, DnD, Move, Sort, Anchors)                                                           |
+| **Structural Ops**  | `tree_actions/` (Clipboard, DnD, Move, Sort, Anchors); `tree_actions/subtypes.py` (target catalog)               |
 | **Validation**      | `validation/` (JSON-Schema), `app/validation_presenter.py`                                                      |
 | **Theming**         | `themes/`, `app/theme_controller.py`                                                                            |
 | **Persistence**     | `state/` (View state, settings), `io_formats/` (File I/O)                                                       |
@@ -44,8 +45,49 @@ Model".
   how data is handled. Don't scatter type logic in the UI.
 - **Binary inference guard**: Automatic binary detection in `tree/types.py` normalises whitespace, then requires both a
   strict character-class check (lower + upper + digit + symbol) and a canonical base64 round-trip, plus a persisted
-  decoded-payload size gate from `QSettings` (`edit_limits/binary_min_bytes`, default `100`). Six binary types exist:
-  `bytes`, `zlib`, `gzip` and their URL-safe `bytes (url)` / `zlib (url)` / `gzip (url)` variants.
+  decoded-payload size gate from `QSettings` (`edit_limits/binary_min_bytes`, default `100`). There is one `bytes` type;
+  its content (`bytes`, `zlib`, `gzip`) and encoding (`base64`, `urlsafe`) are derived facets in
+  `tree/codecs/bytes_codec.py`, never stored in the document or the type enum.
+- **Derived value subtypes**: A value's shape (zero, negative integer/float/round,
+  midnight/noon time, round float, midnight datetime, exact/close percent fraction,
+  empty container, empty text, bytes facets) is classified on demand by
+  `tree/subtypes.py::classify_subtype` from `(type, value, child_count)`. Subtypes are
+  **never stored** in the document; load, edit, undo and type changes recompute them.
+  `type_label(subtype, json_type, value, child_count)` maps a subtype to the Type-column
+  text, falling back to the family label when it returns `None`; the label is presentation
+  only, and `EditRole` still returns the stored `JsonType`.
+  `tree/formatting/value_view.py::format_value` is the single formatter returning
+  `FormattedValue(text, spans)`; both `tree/model_roles.py` (`DisplayRole`) and the value
+  delegate consume it, so model text and painted text cannot drift. Empty text renders
+  as `""`; percent previews round only at or above `1%`, while float previews keep every
+  stored digit.
+- **Numeric type conversion**: `tree/item_coercion.py::coerce_value_for_type` uses
+  `old_type` so integer↔percent scales by 100 (truncating toward zero), float↔percent
+  keeps the value, and sign/out-of-range values survive. String rationals are rounded
+  through Python float precision when their reduced denominator has a factor other
+  than 2 or 5; terminating rationals stay exact.
+  `documents/controllers/number_types.py::would_drop_fraction_on_type_change` scales a
+  percent source by 100 before testing the denominator.
+- **Decimal-only numeric editors**: `QMpqSpinBox`/`MpqValidator` take an editor-level
+  `allow_fraction` flag (false for FLOAT and PERCENT) so `a/b` is rejected there without
+  changing `safe_mpq_from_text` for YAML/affix parsing. The percent editor derives its
+  range from the current value so a converted `120%` opens unclamped; editors show the
+  full stored value while the preview may round.
+- **Target catalog + controller**: `tree_actions/subtypes.py` is the data-only target
+  catalog (`SubtypeTarget`, `TargetOption`, `build_targets`, `family_for`,
+  `new_value_for`). Execution lives in
+  `documents/states/editing/subtype_controller.py`, which builds the `Alt+T` menu and the
+  context `Subtype` submenu, enforces root/read-only/open-editor guards, and runs
+  multi-row actions as one `QUndoStack` macro. Checkable state targets share one
+  exclusive `QActionGroup` (radio indicator); a cached style probe falls back to a
+  `✔`-prefixed bare label when the style draws no indicator. `Negate`, `Inverse`,
+  `Round negative`, `Clear` and `Raw re-encode` stay plain. New mutation kinds (e.g.
+  Clear) must be added to `DiffApplier` as well as the command.
+- **Span painting**: `delegates/value.py::_paint_spanned_value` lays out elided text with
+  `QTextLayout`, then positions it with `QStyle.alignedRect`, `QFontMetricsF` and
+  `QTextLine.ascent()`. It applies the same `PM_FocusFrameHMargin` inset and baseline as
+  the native item-view text path, so spanned and plain values occupy identical ink bounds
+  under LTR/RTL, selection and elision.
 - **Surgical Model Updates**: The `DiffApplier` (`undo/diff.py`) is used during Undo/Redo to emit minimal Qt signals.
   This preserves UI state like selection and expansion that would be lost on a full model reset.
   **Important**: `DiffApplier.apply()` bypasses `JsonTreeItem.set_data()` — special type handling (e.g., `RAW_FLOAT`
@@ -137,7 +179,8 @@ documents/
     ├── view_state.py        ViewState (ui, view, search_edit, proxy, delegates).
     ├── editing_controller.py EditingController — exposes commands/inline/move/diff.
     └── editing/             command_dispatcher / inline_edit_controller /
-                             move_view_state / tree_actions / context.
+                             move_view_state / tree_actions / context /
+                             subtype_controller (Alt+T + Subtype menu execution).
 ```
 
 ## 8) `editors/` module layout
@@ -185,7 +228,7 @@ core/
 tree/
 ├── codecs/                  Encode/decode for binary and color types.
 │   ├── __init__.py
-│   ├── bytes_codec.py       decode_bytes / encode_bytes for BYTES/ZLIB/GZIP.
+│   ├── bytes_codec.py       detect_binary_facets and decode/encode for the one BYTES type.
 │   └── color_codec.py       parse_color / color_to_html / normalize_color_string.
 ├── filter_proxy.py          Search/filter proxy model.
 ├── inference_limits.py      Persisted thresholds for type inference.
@@ -194,8 +237,11 @@ tree/
 ├── item_names.py            Name helpers (unique_child_name).
 ├── model.py                 JsonTreeModel.
 ├── model_protocol.py        TreeModelLike protocol.
-├── model_roles.py           Custom Qt item-data roles.
+├── formatting/              Pure, Qt-free value presentation.
+│   └── value_view.py        format_value → FormattedValue(text, Span roles).
+├── model_roles.py           Custom Qt item-data roles (shares value_view).
 ├── stubs.py                 Placeholder values for ambiguous conversions.
+├── subtypes.py              Pure ValueSubtype classifier + percent fraction catalog.
 ├── types.py                 JsonType enum + inference.
 ├── types_datetime.py        Datetime conversion lattice.
 └── view.py                  JsonTreeView (drag-drop clearOrRemove workaround).
@@ -213,8 +259,9 @@ delegates/
 ├── number_affix_delegate.py Affix helpers (editor part moved to editors/inline/).
 ├── edit_context.py          Delegate-side edit context.
 ├── validation_badge.py      Presentation helper for validation badges.
-└── formatting/              Pure formatting helpers.
-    └── value_formatting.py  Display-text formatting for value column.
+└── formatting/              Qt/presentation helpers.
+    └── value_formatting.py  TypeStyle-aware paint helpers; re-exports the
+                             pure formatter from tree/formatting/value_view.py.
 ```
 
 ## 10) `ui/` module layout (generated UI + dialog schemas)

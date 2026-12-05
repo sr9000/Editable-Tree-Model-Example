@@ -36,8 +36,6 @@ def _theme_to_mapping() -> dict:
             "datetime": {"fg": "#b58900"},
             "datetimezone": {"fg": "#b58900"},
             "bytes": {"fg": "#cb4b16"},
-            "zlib": {"fg": "#cb4b16", "italic": True},
-            "gzip": {"fg": "#cb4b16", "italic": True},
             "null": {"fg": "#93a1a1", "italic": True},
             "object": {"fg": "#073642", "bold": True},
             "array": {"fg": "#073642", "bold": True},
@@ -134,6 +132,28 @@ def test_unknown_type_key_logs_warning_and_is_ignored(caplog):
 
     assert theme.types == LIGHT_DEFAULT.types
     assert any("Unknown JsonType key in theme: fancytype" in rec.message for rec in caplog.records)
+
+
+def test_legacy_binary_key_is_aliased_to_bytes_and_warns(caplog):
+    caplog.set_level("WARNING")
+
+    theme = parse_theme_mapping(
+        {
+            "name": "Legacy Binary",
+            "mode": "light",
+            "types": {
+                "zlib": {"fg": "#123456", "italic": True},
+            },
+            "icons": {"map": {"gzip": "file_zip_line"}},
+        },
+        mode_default=LIGHT_DEFAULT,
+    )
+
+    assert theme.types[JsonType.BYTES].fg.name().lower() == "#123456"
+    assert theme.types[JsonType.BYTES].italic is True
+    assert theme.types[JsonType.BYTES].icon == "file_zip_line"
+    assert any("deprecated" in rec.message and "zlib" in rec.message for rec in caplog.records)
+    assert any("deprecated" in rec.message and "gzip" in rec.message for rec in caplog.records)
 
 
 def test_missing_required_name_or_mode_raises():

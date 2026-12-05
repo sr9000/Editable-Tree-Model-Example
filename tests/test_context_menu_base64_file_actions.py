@@ -95,7 +95,7 @@ def test_save_urlsafe_base64_as_file_writes_decoded_payload(qtbot, tmp_path, mon
     encoded = base64.urlsafe_b64encode(raw).decode("ascii")
     tab = _make_tab(qtbot, {"blob": encoded})
     item = tab.model.get_item(tab.view_controller.index_from_path((0,)))
-    assert item.json_type is JsonType.BYTES_URL
+    assert item.json_type is JsonType.BYTES
     _select_value_cell(tab, (0,))
 
     target = tmp_path / "out.bin"
