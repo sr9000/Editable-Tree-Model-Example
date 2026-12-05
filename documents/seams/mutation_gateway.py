@@ -66,6 +66,28 @@ class DocumentMutationGateway:
         value_index = model.index(row_index.row(), 2, row_index.parent())
         return self._tab.editing.commands.push_edit_value(value_index, new_value, label=label)
 
+    def push_change_type_at(
+        self,
+        row_path: tuple[int, ...],
+        new_type: Any,
+        *,
+        label: str = "change type",
+    ) -> bool:
+        """Path-based variant of the type-change command."""
+        row_index = self.index_from_path(row_path)
+        if not row_index.isValid():
+            return False
+        model = self._tab.model
+        type_index = model.index(row_index.row(), 1, row_index.parent())
+        return self._tab.editing.commands.push_change_type(type_index, new_type, label=label)
+
+    def push_clear_children_at(self, row_path: tuple[int, ...], *, label: str = "clear") -> bool:
+        """Clear every child under *row_path* as one undo command."""
+        row_index = self.index_from_path(row_path)
+        if not row_index.isValid():
+            return False
+        return self._tab.editing.commands.push_clear_children(row_index, label=label)
+
     def push_remove_paths(self, paths: list[tuple[int, ...]], *, label: str = "delete") -> bool:
         """Path-based variant of :meth:`push_remove_rows`."""
         indexes = [self.index_from_path(p) for p in paths]

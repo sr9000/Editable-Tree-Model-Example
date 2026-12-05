@@ -34,21 +34,21 @@
 
 ## 5. Target catalog, mutations and Alt+T
 
-- [ ] 5.1 Add the `SubtypeTarget` descriptor catalog with labels, state/action kind, applicability, current-state predicate and ordering; verify per-type catalog tests
-- [ ] 5.2 Execute targets through the existing gateway and one `QUndoStack` macro per multi-row action; verify single-row, multi-row and undo tests
-- [ ] 5.3 Add the Clear command and `DiffApplier` replay, plus null/clear confirmation and the empty-container disabled state; verify clear undo, lossy confirmation and no-partial-change tests
-- [ ] 5.4 Bind `Alt+T` to a subtype controller that does not move the current cell and guards read-only rows, open editors, the root and no-target rows; verify the shortcut and guard tests
-- [ ] 5.5 Add the 18-fraction catalog, featured bold set, half/quarter/eighth annotations, two-decimal assignment and `1-x` inverse; verify the percent target and menu tests
-- [ ] 5.6 Add the date, time and wall-clock datetime targets; verify leap-day invalidation and the four datetime partition adjustments
-- [ ] 5.7 Add bytes content/encoding targets and the raw re-encode fallback; verify decoded-byte preservation and the `hello → aGVsbG8=` case
-- [ ] 5.8 Add the multi-select family resolver and all-match checkmarks, including the null leaves-across-families and single-container exceptions; verify the family matrix tests
-- [ ] 5.9 Document `Alt+T`, the target catalog and the menu state rules in the README shortcut section; verify each documented shortcut and example
+- [x] 5.1 Add the `SubtypeTarget` descriptor catalog with labels, state/action kind, applicability, current-state predicate and ordering; verify per-type catalog tests
+- [x] 5.2 Execute targets through the existing gateway and one `QUndoStack` macro per multi-row action; verify single-row, multi-row and undo tests
+- [x] 5.3 Add the Clear command and `DiffApplier` replay, plus null/clear confirmation and the empty-container disabled state; verify clear undo, lossy confirmation and no-partial-change tests
+- [x] 5.4 Bind `Alt+T` to a subtype controller that does not move the current cell and guards read-only rows, open editors, the root and no-target rows; verify the shortcut and guard tests
+- [x] 5.5 Add the 18-fraction catalog, featured bold set, half/quarter/eighth annotations, two-decimal assignment and `1-x` inverse; verify the percent target and menu tests
+- [x] 5.6 Add the date, time and wall-clock datetime targets; verify leap-day invalidation and the four datetime partition adjustments
+- [x] 5.7 Add bytes content/encoding targets and the raw re-encode fallback; verify decoded-byte preservation and the `hello → aGVsbG8=` case
+- [x] 5.8 Add the multi-select family resolver and all-match checkmarks, including the null leaves-across-families and single-container exceptions; verify the family matrix tests
+- [x] 5.9 Document `Alt+T`, the target catalog and the menu state rules in the README shortcut section; verify each documented shortcut and example
 
 ## 6. Right-click Subtype submenu
 
-- [ ] 6.1 Add the `Subtype` submenu after the Paste group for editable name and value cells; verify its placement and absence on read-only rows
-- [ ] 6.2 Reuse the same target builder, guards and multi-select behavior as `Alt+T`; verify the context-menu target tests match the keyboard tests
-- [ ] 6.3 Update the README context-menu section; verify the documented placement and actions
+- [x] 6.1 Add the `Subtype` submenu after the Paste group for editable name and value cells; verify its placement and absence on read-only rows
+- [x] 6.2 Reuse the same target builder, guards and multi-select behavior as `Alt+T`; verify the context-menu target tests match the keyboard tests
+- [x] 6.3 Update the README context-menu section; verify the documented placement and actions
 
 ## 7. Integration
 

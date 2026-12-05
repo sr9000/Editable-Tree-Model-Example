@@ -18,6 +18,7 @@ from tree_actions.anchors import (
 )
 from undo.commands import (
     _ChangeTypeCmd,
+    _ClearChildrenCmd,
     _EditValueCmd,
     _InsertRowsCmd,
     _MoveRowsCmd,
@@ -266,6 +267,30 @@ class CommandDispatcher:
             )
         target_qname = tab.view_controller.qualified_name(ordered[0])
         cmd = _RemoveRowsCmd(tab, self.make_label(label, target_qname), removals)
+        tab.undo_stack.push(cmd)
+        return True
+
+    def push_clear_children(self, index: QModelIndex, *, label: str = "clear") -> bool:
+        """Remove every child of a container as one undo command."""
+        tab = self._context.tab
+        if tab.editability.is_read_only:
+            return False
+        if not index.isValid():
+            return False
+        row0 = tab.model.index(index.row(), 0, index.parent())
+        item = tab.model.get_item(row0)
+        if item.json_type not in (JsonType.ARRAY, JsonType.OBJECT):
+            return False
+        if item.child_count() == 0:
+            return False
+        children = [
+            {"row": position, "name": child.name, "value": child.to_json()}
+            for position, child in enumerate(item.child_items)
+        ]
+        target_qname = tab.view_controller.qualified_name(row0)
+        cmd = _ClearChildrenCmd(
+            tab, self.make_label(label, target_qname), tab.view_controller.index_path(row0), children
+        )
         tab.undo_stack.push(cmd)
         return True
 

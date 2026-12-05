@@ -93,7 +93,8 @@ tab.
 - Context menu adapts to the selection — disabled actions are hidden
   rather than greyed; **Expand / Collapse Recursively** scopes to
   the selected subtree (or the whole document when the root is
-  selected).
+  selected). A **Subtype** submenu after the Paste group offers the
+  same derived targets as `Alt+T`.
 - Undo/redo and a **History** dialog powered by Qt's `QUndoStack`.
 
 ### Tabs and files
@@ -261,12 +262,44 @@ prefix list, use **File ▸ Secret word prefixes…**.
 - Structural jumps are disabled while the filter contains text; Up/Down,
   PgUp/PgDn and the ten-row jumps still work there.
 
-### Choose a type from the keyboard
+### Choose a type or subtype from the keyboard
 
 With the tree focused and no cell editor open, `t` opens a short type
 menu (integer, float, string, multiline, boolean, object, array, null).
 `Shift+T` opens the full selector, including UTF-8 text, secret text,
 date/time, binary and RGB/RGBA types.
+
+`Alt+T` opens the flat **subtype target** menu for the current row
+without moving the current cell. It stays available while the filter is
+active and is hidden for the root row, read-only documents, open inline
+editors, and rows with no applicable target. The same menu appears as
+the **Subtype** context submenu after the Paste group on editable name
+and value cells.
+
+Targets are derived from the row's family, never stored:
+
+| Family | Targets |
+|:---|:---|
+| Integer | `Zero`, `Negate`, `Null` |
+| Float | `Zero`, `Round`, `Round negative`, `Negate`, `Null` |
+| Percent | `Zero`, `Inverse`, the 18 catalog fractions, `Null` |
+| Text | `Empty`, `Null` |
+| Boolean | `False`, `Null` |
+| Date | `1st`, `Last day`, `Leap day` (leap years only), `Null` |
+| Time | `Midnight`, `Noon`, `Zero sub-second`, `Null` |
+| Datetime | `Midnight`; zoned values also get `UTC timezone` and `Midnight UTC` |
+| Bytes | `bytes`, `zlib`, `gzip`, `base64`, `urlsafe`, and `Raw re-encode` for undecodable values |
+| Array / object | `Clear`, `Null` |
+
+The current target is checked; `Negate` and `Inverse` are actions and
+never checked. A multi-selection offers only targets shared by every
+selected row. Leaves from different families still share `Null`.
+Containers offer `Clear` for any mix of arrays and objects but never
+`Null` unless a single container is selected; `Clear` is disabled when
+every selected container is empty. Clearing or nulling a container with
+children asks once before dropping them, and every multi-row target is
+one undo step. Fraction assignments with repeating decimals are stored
+to two decimal places of percentage (`1/3` stores `0.3333`).
 
 ### Reload a file edited externally
 
@@ -302,7 +335,7 @@ Overwrite to save your edits over disk, or Cancel.
 | `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` | Up / down ten visible rows                           |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→`    | Parent mode: active parent up / down a level                 |
 | `↑` / `↓` in parent mode       | Previous / next sibling of the active parent                 |
-| `t` / `Shift+T`                | Basic type menu / full type selector                         |
+| `t` / `Shift+T` / `Alt+T`      | Basic type menu / full type selector / subtype targets       |
 | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move selection up / down                                    |
 | `Ctrl+Alt+↑` / `Ctrl+Alt+↓`    | Promote selection out of its parent                          |
 | `Ctrl+Alt+S`                   | Sort keys under selected object                              |

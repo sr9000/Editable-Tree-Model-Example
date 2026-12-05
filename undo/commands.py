@@ -415,6 +415,43 @@ class _MoveRowsCmd(QUndoCommand):
                 parent_item.mark_children_dirty()
 
 
+class _ClearChildrenCmd(QUndoCommand):
+    """Remove every child of a container, keeping its type.
+
+    The payload stores each child's row, name and subtree so replay can
+    rebuild the container exactly as it was.
+    """
+
+    def __init__(self, tab: "JsonTab", text: str, path: tuple, children: list[dict[str, Any]]):
+        super().__init__(text)
+        self._tab = tab
+        self._path = path
+        self._children = children
+
+    def redo(self):
+        idx = self._tab.mutations.index_from_path(self._path)
+        if not idx.isValid():
+            return
+        item = self._tab.model.get_item(idx)
+        self._tab.editing.diff.clear_children(item, idx)
+        self._tab.editing.diff.emit_row_changed(idx)
+
+    def undo(self):
+        idx = self._tab.mutations.index_from_path(self._path)
+        if not idx.isValid():
+            return
+        item = self._tab.model.get_item(idx)
+        for rec in self._children:
+            self._tab.editing.diff.insert_typed_item(
+                item,
+                idx,
+                rec["row"],
+                rec["value"],
+                name=rec["name"],
+            )
+        self._tab.editing.diff.emit_row_changed(idx)
+
+
 class _SortKeysCmd(QUndoCommand):
     """Sort children of an OBJECT and store prior subtree subset for undo."""
 

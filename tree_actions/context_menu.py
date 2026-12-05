@@ -241,6 +241,18 @@ def _add_switch_case_submenu(menu: QMenu, title: str, tree_view: QTreeView, *, r
         )
 
 
+def _add_subtype_submenu(menu: QMenu, tree_view: QTreeView, rows: list) -> None:
+    tab = _find_enter_edit_target(tree_view)
+    if tab is None or tab.editability.is_read_only or not rows:
+        return
+    options = tab.editing.subtypes.options_for_rows(rows)
+    if not options:
+        return
+    submenu = menu.addMenu("Subtype")
+    if not tab.editing.subtypes.populate_menu(submenu, rows, options):
+        menu.removeAction(submenu.menuAction())
+
+
 def _add_navigation_submenu(menu: QMenu, tree_view: QTreeView, *, has_selection: bool) -> None:
     tab = _find_enter_edit_target(tree_view)
     if tab is None:
@@ -541,6 +553,9 @@ def show_context_menu(tree_view: QTreeView, position: QPoint, *, execute: bool =
             paste_menu.insertSeparator(paste_menu.actions()[top_actions])
         if placement_actions and _replace is not None:
             paste_menu.addSeparator()
+
+    # Subtype targets live after the Paste group and only on name/value cells.
+    _add_subtype_submenu(context_menu, tree_view, selected_rows)
 
     # ------------------------------------------------------------------
     # Insert submenu (fresh empty node) — smart + explicit placements
