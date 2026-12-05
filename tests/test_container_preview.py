@@ -15,10 +15,16 @@ def _value_text(model: JsonTreeModel, row: int) -> str:
     return option.text
 
 
-def test_empty_array_preview_shows_item_count():
+def test_empty_array_preview_shows_literal():
     model = JsonTreeModel({"arr": []})
 
-    assert _value_text(model, 0) == "[0 items]"
+    assert _value_text(model, 0) == "[]"
+
+
+def test_empty_object_preview_shows_literal():
+    model = JsonTreeModel({"obj": {}})
+
+    assert _value_text(model, 0) == "{}"
 
 
 def test_array_preview_shows_count_and_values():

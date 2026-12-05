@@ -11,10 +11,10 @@
 
 ## 2. Shared formatter and subtype classifier
 
-- [ ] 2.1 Create the pure `FormattedValue(text, spans)` formatter in `tree/formatting/` and move the non-Qt formatting logic there; verify the existing formatting and value-delegate tests still pass through the new seam
-- [ ] 2.2 Replace `display_role_value` and the delegate's text source with the shared formatter; verify the model `DisplayRole`, delegate text and container metadata agree in tests
-- [ ] 2.3 Add `tree/subtypes.py` with the pure classifier for whole-value, round-float, datetime, percent and container subtypes; verify a table-driven test covers every family and edge case
-- [ ] 2.4 Implement the datetime partition and the `1/100` percent-close lookup in the classifier; verify the four datetime cases, fractional-second rejection and `33% → percent ~1/3`
+- [x] 2.1 Create the pure `FormattedValue(text, spans)` formatter in `tree/formatting/` and move the non-Qt formatting logic there; verify the existing formatting and value-delegate tests still pass through the new seam
+- [x] 2.2 Replace `display_role_value` and the delegate's text source with the shared formatter; verify the model `DisplayRole`, delegate text and container metadata agree in tests
+- [x] 2.3 Add `tree/subtypes.py` with the pure classifier for whole-value, round-float, datetime, percent and container subtypes; verify a table-driven test covers every family and edge case
+- [x] 2.4 Implement the datetime partition and the `1/100` percent-close lookup in the classifier; verify the four datetime cases, fractional-second rejection and `33% → percent ~1/3`
 
 ## 3. Whole-value muting
 
