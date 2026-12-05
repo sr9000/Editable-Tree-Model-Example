@@ -65,10 +65,13 @@ class TestParseWorkerSuccess:
         expected_result = ({"key": "value"}, "json")
         parser = _slow_parser(10, expected_result)
 
-        thread, worker = start_parse_worker("/fake/path.json", parser=parser)
+        thread, worker = start_parse_worker("/fake/path.json", parser=parser, start=False)
 
         results = []
         worker.finished.connect(lambda r: results.append(r))
+
+        # Connect before starting so a fast worker cannot emit into the void.
+        thread.start()
 
         # Wait for thread to finish
         thread.wait(2000)
@@ -85,11 +88,12 @@ class TestParseWorkerSuccess:
         expected_result = ({"key": "value"}, "json")
         parser = _slow_parser(10, expected_result)
 
-        thread, worker = start_parse_worker("/fake/path.json", parser=parser)
+        thread, worker = start_parse_worker("/fake/path.json", parser=parser, start=False)
 
         stages = []
         worker.stage.connect(lambda s: stages.append(s))
 
+        thread.start()
         thread.wait(2000)
 
         assert "reading/parsing file" in stages
@@ -103,7 +107,7 @@ class TestParseWorkerSuccess:
         doc = tmp_path / "data.json"
         doc.write_text('{"orders":[{"price":"1kg"},{"price":"2kg"}],"meta":{"x":"3kg"}}', encoding="utf-8")
 
-        thread, worker = start_parse_worker(str(doc), parser=None)
+        thread, worker = start_parse_worker(str(doc), parser=None, start=False)
 
         details: list[tuple[int, str]] = []
         callback_threads: list[QThread] = []
@@ -117,9 +121,10 @@ class TestParseWorkerSuccess:
         collector = Collector()
         gui_thread = QApplication.instance().thread()
         worker.detail.connect(collector.on_detail, Qt.ConnectionType.QueuedConnection)
+        thread.start()
 
         qtbot.waitUntil(lambda: not thread.isRunning(), timeout=2000)
-        qtbot.wait(20)
+        qtbot.waitUntil(lambda: bool(details), timeout=2000)
 
         assert details
         assert any(path.startswith("/orders") for _, path in details)
@@ -136,11 +141,12 @@ class TestParseWorkerFailure:
         """Worker emits failed signal when parser raises."""
         parser = _failing_parser("Test error message")
 
-        thread, worker = start_parse_worker("/fake/path.json", parser=parser)
+        thread, worker = start_parse_worker("/fake/path.json", parser=parser, start=False)
 
         errors = []
         worker.failed.connect(lambda e: errors.append(e))
 
+        thread.start()
         thread.wait(2000)
 
         assert len(errors) == 1

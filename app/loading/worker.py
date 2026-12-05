@@ -78,8 +78,10 @@ class ParseWorker(QObject):
 def start_parse_worker(
     path: str,
     parser: Callable[[str], tuple[Any, str]] | None = None,
+    *,
+    start: bool = True,
 ) -> tuple[QThread, ParseWorker]:
-    """Create and start a parse worker thread.
+    """Create a parse worker thread.
 
     Parameters
     ----------
@@ -88,6 +90,10 @@ def start_parse_worker(
     parser : Callable | None
         Optional custom parser for testing. If None, uses
         ``load_file_with_format``.
+    start : bool
+        Start the thread immediately. Pass ``False`` when the caller still
+        needs to connect signals that must not fire before the connection
+        exists, then call ``thread.start()``.
 
     Returns
     -------
@@ -104,7 +110,8 @@ def start_parse_worker(
     # Use QueuedConnection to ensure thread.quit() is called from the main thread
     worker.finished.connect(thread.quit, Qt.ConnectionType.QueuedConnection)
     worker.failed.connect(thread.quit, Qt.ConnectionType.QueuedConnection)
-    thread.start()
+    if start:
+        thread.start()
     return thread, worker
 
 
