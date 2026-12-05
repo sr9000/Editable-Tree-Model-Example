@@ -26,11 +26,11 @@
 
 ## 4. Partial-span muting
 
-- [ ] 4.1 Add the `QTextLayout` paint path for `FormattedValue` spans while preserving the no-span style paint path; verify the existing paint, size and selection tests pass
-- [ ] 4.2 Mute only the trailing `.0` for positive, negative and exponent round floats, and mute the whole value for zero floats; verify the span tests
-- [ ] 4.3 Mute offsets, `T00:00:00`, the UTC-midnight span and naive midnight according to the partition; verify the datetime span tests
-- [ ] 4.4 Handle elision, selection, validation and RTL for span painting without drifting from the plain-text width; verify the elision and selection tests
-- [ ] 4.5 Verify no date or percent text format changed by comparing representative displayed strings before and after the formatter move
+- [x] 4.1 Add the `QTextLayout` paint path for `FormattedValue` spans while preserving the no-span style paint path; verify the existing paint, size and selection tests pass
+- [x] 4.2 Mute only the trailing `.0` for positive, negative and exponent round floats, and mute the whole value for zero floats; verify the span tests
+- [x] 4.3 Mute offsets, `T00:00:00`, the UTC-midnight span and naive midnight according to the partition; verify the datetime span tests
+- [x] 4.4 Handle elision, selection, validation and RTL for span painting without drifting from the plain-text width; verify the elision and selection tests
+- [x] 4.5 Verify no date or percent text format changed by comparing representative displayed strings before and after the formatter move
 
 ## 5. Target catalog, mutations and Alt+T
 

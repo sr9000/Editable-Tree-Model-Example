@@ -143,6 +143,9 @@ Quiet defaults are muted in the value cell: `null`, empty text, empty
 arrays and objects, zero integers and floats, `false`, and zero percents
 use the theme's null foreground and italic. Empty containers render as
 `[]` and `{}`; non-empty containers keep their child count and preview.
+Round floats mute only their trailing `.0`, and date-times mute only the
+redundant offset or a midnight time, leaving the rest of the value in its
+type style.
 
 Muting is display-only and yields to context. A selected row uses the
 selection foreground, a validation error or warning uses the validation

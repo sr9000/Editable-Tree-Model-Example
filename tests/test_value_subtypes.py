@@ -150,14 +150,22 @@ def test_empty_containers_render_as_literals_and_mute():
     [
         (mpq(42), JsonType.FLOAT, ".0"),
         (mpq(-42), JsonType.FLOAT, ".0"),
+        (mpq(10**6), JsonType.FLOAT, ".0"),
+        (mpq(-(10**6)), JsonType.FLOAT, ".0"),
     ],
 )
 def test_round_float_mutes_only_trailing_zero(value, json_type, span_text):
     formatted = format_value(value, json_type)
-    assert formatted.text.endswith(span_text)
     assert len(formatted.spans) == 1
     span = formatted.spans[0]
     assert formatted.text[span.start : span.end] == span_text
+    assert span_text in formatted.text
+
+
+def test_non_round_float_has_no_spans():
+    formatted = format_value(mpq(7, 2), JsonType.FLOAT)
+    assert formatted.text == "3.5"
+    assert formatted.spans == ()
 
 
 def test_zero_float_is_whole_muted():
@@ -173,6 +181,8 @@ def test_zero_float_is_whole_muted():
         ("2024-06-01T00:00:00+05:30", JsonType.DATETIMEZONE, "T00:00:00"),
         ("2024-06-01T00:00:00+00:00", JsonType.DATETIMEZONE, "T00:00:00+00:00"),
         ("2024-06-01 00:00:00", JsonType.DATETIME, " 00:00:00"),
+        # Fractional seconds mean the time is not midnight; only the offset mutes.
+        ("2024-06-01T00:00:00.5+00:00", JsonType.DATETIMEZONE, "+00:00"),
     ],
 )
 def test_datetime_spans(text, json_type, expected_span):
@@ -182,6 +192,28 @@ def test_datetime_spans(text, json_type, expected_span):
     assert formatted.text[span.start : span.end] == expected_span
 
 
+def test_naive_datetime_with_fractional_seconds_has_no_spans():
+    formatted = format_value("2024-06-01 00:00:00.5", JsonType.DATETIME)
+    assert formatted.spans == ()
+
+
 def test_non_midnight_utc_is_not_muted():
     formatted = format_value("2024-06-01T12:34:56Z", JsonType.DATETIMEUTC)
     assert formatted.spans == ()
+
+
+@pytest.mark.parametrize(
+    "value,json_type,expected_text",
+    [
+        (mpq(1, 2), JsonType.PERCENT, "50%"),
+        (mpq(1, 3), JsonType.PERCENT, "33.3333%"),
+        (mpq(0), JsonType.PERCENT, "0%"),
+        ("2024-06-01", JsonType.DATE, "2024-06-01"),
+        ("12:34:56", JsonType.TIME, "12:34:56"),
+        ("2024-06-01 12:34:56", JsonType.DATETIME, "2024-06-01 12:34:56"),
+        ("2024-06-01T12:34:56+05:30", JsonType.DATETIMEZONE, "2024-06-01T12:34:56+05:30"),
+        ("2024-06-01T12:34:56Z", JsonType.DATETIMEUTC, "2024-06-01T12:34:56Z"),
+    ],
+)
+def test_date_and_percent_text_format_is_unchanged(value, json_type, expected_text):
+    assert format_value(value, json_type).text == expected_text
