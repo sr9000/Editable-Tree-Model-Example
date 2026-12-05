@@ -141,12 +141,31 @@ and a color dialog.
 ### Value display
 
 Quiet defaults are muted in the value cell: `null`, empty text, empty
-arrays and objects, zero integers and floats, `false`, and zero percents
-use the theme's null foreground and italic. Empty containers render as
-`[]` and `{}`; non-empty containers keep their child count and preview.
-Round floats mute only their trailing `.0`, and date-times mute only the
-redundant offset or a midnight time, leaving the rest of the value in its
-type style.
+arrays and objects, zero integers and floats, `false`, zero percents and
+midnight times use the theme's null foreground and italic. Empty text
+renders as `""`; empty containers render as `[]` and `{}`; non-empty
+containers keep their child count and preview. Negative integers and
+negative fractional floats keep the normal style, negative round floats
+mute only their trailing `.0`, and noon (`12:00`) stays normal.
+
+Round floats mute only their trailing `.0`. A zoned datetime with a
+meaningful non-zero offset paints normally; only the redundant `+00:00`,
+a midnight component (`T00:00:00`), or a UTC midnight (`T` to the end) is
+muted, leaving the rest of the value in its type style.
+
+The Type cell names the derived interpretation when one exists, such as
+`round float`, `negative round`, `midnight time`, `noontime`, `zero
+integer`, `false boolean`, `empty array`, `midnight date`, `dt+utc_midnight`,
+`dt+timezone` or `zlib (url)`. Percent fractions use unicode glyphs:
+an exact terminating fraction reads `percent ½` and a close repeating
+fraction reads `percent ~⅓`. Ordinary values keep their family label, and
+the label is display-only — the type combo and saved output still use the
+stored type.
+
+Float previews keep every stored digit and may use exact exponent notation.
+Percent previews show at most two decimals at or above `1%` (`33.33%`,
+`123.46%`) and the full stored fraction below `1%` (`0.0123456789%`);
+zero renders as `0%`.
 
 Muting is display-only and yields to context. A selected row uses the
 selection foreground, a validation error or warning uses the validation

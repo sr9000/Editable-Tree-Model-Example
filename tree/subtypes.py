@@ -15,9 +15,11 @@ from gmpy2 import mpq
 from pandas import Timestamp
 
 from core.datetime_parsing.enums import DateTimeCategory
+from core.datetime_parsing.nano_time import NanoTime
 from core.datetime_parsing.regex import parse_datetime_text
 from core.safe_mpq import safe_mpq_from_any
-from tree.types import EMPTY_FAMILY, TEXT_FAMILY, JsonType
+from tree.codecs.bytes_codec import detect_binary_facets
+from tree.types import EMPTY_FAMILY, TEXT_FAMILY, TEXT_MULTI_FAMILY, BinaryEncoding, JsonType
 
 
 class ValueSubtype(StrEnum):
@@ -28,9 +30,14 @@ class ValueSubtype(StrEnum):
     EMPTY_OBJECT = "empty_object"
     ZERO_INTEGER = "zero_integer"
     ZERO_FLOAT = "zero_float"
+    NEGATIVE_INTEGER = "negative_integer"
+    NEGATIVE_FLOAT = "negative_float"
+    NEGATIVE_ROUND = "negative_round"
     FALSE = "false"
     ZERO_PERCENT = "zero_percent"
     ROUND_FLOAT = "round_float"
+    TIME_MIDNIGHT = "time_midnight"
+    TIME_NOON = "time_noon"
     PERCENT = "percent"
     PERCENT_EXACT = "percent_exact"
     PERCENT_CLOSE = "percent_close"
@@ -54,8 +61,31 @@ MUTED_SUBTYPES: frozenset[ValueSubtype] = frozenset(
         ValueSubtype.ZERO_FLOAT,
         ValueSubtype.FALSE,
         ValueSubtype.ZERO_PERCENT,
+        ValueSubtype.TIME_MIDNIGHT,
     }
 )
+
+
+_TYPE_GLYPHS: dict[tuple[int, int], str] = {
+    (1, 10): "\u2152",
+    (1, 9): "\u2151",
+    (1, 8): "\u215b",
+    (1, 7): "\u2150",
+    (1, 6): "\u2159",
+    (1, 5): "\u2155",
+    (1, 4): "\u00bc",
+    (1, 3): "\u2153",
+    (3, 8): "\u215c",
+    (2, 5): "\u2156",
+    (1, 2): "\u00bd",
+    (3, 5): "\u2157",
+    (5, 8): "\u215d",
+    (2, 3): "\u2154",
+    (3, 4): "\u00be",
+    (4, 5): "\u2158",
+    (5, 6): "\u215a",
+    (7, 8): "\u215e",
+}
 
 
 @dataclass(frozen=True)
@@ -74,6 +104,11 @@ class FractionSpec:
     @property
     def glyph(self) -> str:
         return f"{self.numerator}/{self.denominator}"
+
+    @property
+    def type_glyph(self) -> str:
+        """Unicode fraction used in the Type-column label."""
+        return _TYPE_GLYPHS.get((self.numerator, self.denominator), self.glyph)
 
     @property
     def exact(self) -> bool:
@@ -144,8 +179,10 @@ def match_percent_fraction(value: Any) -> FractionMatch | None:
     q = _as_mpq(value)
     if q is None:
         return None
+    # Repeating fractions have no finite decimal spelling, so only a
+    # terminating catalog entry can be an exact stored value.
     for spec in PERCENT_FRACTIONS:
-        if q == spec.value:
+        if spec.exact and q == spec.value:
             return FractionMatch(spec, exact=True)
     best: FractionSpec | None = None
     best_distance: mpq | None = None
@@ -154,7 +191,7 @@ def match_percent_fraction(value: Any) -> FractionMatch | None:
         if best_distance is None or distance < best_distance:
             best = spec
             best_distance = distance
-    if best is not None and best_distance is not None and best_distance < _CLOSE_WINDOW:
+    if best is not None and best_distance is not None and best_distance <= _CLOSE_WINDOW:
         return FractionMatch(best, exact=False)
     return None
 
@@ -198,6 +235,24 @@ def _datetime_subtype(json_type: JsonType, value: Any) -> ValueSubtype:
     return ValueSubtype.DT_TIMEZONE
 
 
+def _time_subtype(value: Any) -> ValueSubtype:
+    if not isinstance(value, str):
+        return ValueSubtype.OTHER
+    try:
+        parsed = parse_datetime_text(value, DateTimeCategory.Time)
+    except Exception:
+        return ValueSubtype.OTHER
+    if not isinstance(parsed, NanoTime):
+        return ValueSubtype.OTHER
+
+    quiet = parsed.minute == 0 and parsed.second == 0 and parsed.nanosecond == 0
+    if parsed.hour == 0 and quiet:
+        return ValueSubtype.TIME_MIDNIGHT
+    if parsed.hour == 12 and quiet:
+        return ValueSubtype.TIME_NOON
+    return ValueSubtype.OTHER
+
+
 def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 0) -> ValueSubtype:
     """Classify the current value into one derived subtype."""
     if json_type is None:
@@ -221,7 +276,12 @@ def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 
         return ValueSubtype.FALSE if value is False else ValueSubtype.OTHER
 
     if json_type is JsonType.INTEGER:
-        return ValueSubtype.ZERO_INTEGER if value == 0 else ValueSubtype.OTHER
+        q = _as_mpq(value)
+        if q is None:
+            return ValueSubtype.OTHER
+        if q == 0:
+            return ValueSubtype.ZERO_INTEGER
+        return ValueSubtype.NEGATIVE_INTEGER if q < 0 else ValueSubtype.OTHER
 
     if json_type is JsonType.FLOAT:
         q = _as_mpq(value)
@@ -230,8 +290,8 @@ def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 
         if q == 0:
             return ValueSubtype.ZERO_FLOAT
         if q.denominator == 1:
-            return ValueSubtype.ROUND_FLOAT
-        return ValueSubtype.OTHER
+            return ValueSubtype.NEGATIVE_ROUND if q < 0 else ValueSubtype.ROUND_FLOAT
+        return ValueSubtype.NEGATIVE_FLOAT if q < 0 else ValueSubtype.OTHER
 
     if json_type is JsonType.PERCENT:
         q = _as_mpq(value)
@@ -243,6 +303,9 @@ def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 
         if match is not None:
             return ValueSubtype.PERCENT_EXACT if match.exact else ValueSubtype.PERCENT_CLOSE
         return ValueSubtype.PERCENT
+
+    if json_type is JsonType.TIME:
+        return _time_subtype(value)
 
     if json_type in (JsonType.DATETIME, JsonType.DATETIMEZONE, JsonType.DATETIMEUTC):
         return _datetime_subtype(json_type, value)
@@ -257,6 +320,71 @@ def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 
     return ValueSubtype.OTHER
 
 
+def type_label(
+    subtype: ValueSubtype,
+    json_type: JsonType | None,
+    value: Any,
+    child_count: int = 0,
+) -> str | None:
+    """Return the Type-column label for *subtype*, or ``None`` for the family.
+
+    The label is presentation-only; the stored ``JsonType`` is unchanged.
+    """
+    if subtype is ValueSubtype.EMPTY_TEXT:
+        return "empty multiline" if json_type in TEXT_MULTI_FAMILY else "empty string"
+    if subtype is ValueSubtype.EMPTY_ARRAY:
+        return "empty array"
+    if subtype is ValueSubtype.EMPTY_OBJECT:
+        return "empty object"
+    if subtype is ValueSubtype.ZERO_INTEGER:
+        return "zero integer"
+    if subtype is ValueSubtype.ZERO_FLOAT:
+        return "zero float"
+    if subtype is ValueSubtype.ZERO_PERCENT:
+        return "zero percent"
+    if subtype is ValueSubtype.FALSE:
+        return "false boolean"
+    if subtype is ValueSubtype.NEGATIVE_INTEGER:
+        return "negative integer"
+    if subtype is ValueSubtype.NEGATIVE_FLOAT:
+        return "negative float"
+    if subtype is ValueSubtype.NEGATIVE_ROUND:
+        return "negative round"
+    if subtype is ValueSubtype.ROUND_FLOAT:
+        return "round float"
+    if subtype is ValueSubtype.TIME_MIDNIGHT:
+        return "midnight time"
+    if subtype is ValueSubtype.TIME_NOON:
+        return "noontime"
+    if subtype in (ValueSubtype.PERCENT_EXACT, ValueSubtype.PERCENT_CLOSE):
+        match = match_percent_fraction(value)
+        if match is None:
+            return None
+        prefix = "percent " if match.exact else "percent ~"
+        return f"{prefix}{match.spec.type_glyph}"
+    if subtype is ValueSubtype.DT_NAIVE_MIDNIGHT:
+        return "midnight date"
+    if subtype is ValueSubtype.DT_TIMEZONE:
+        return "dt+timezone"
+    if subtype is ValueSubtype.DT_UTC_TIMEZONE:
+        return "datetime utc" if json_type is JsonType.DATETIMEUTC else "dt+utc_timezone"
+    if subtype is ValueSubtype.DT_MIDNIGHT_TZ:
+        return "dt+midnight_tz"
+    if subtype is ValueSubtype.DT_UTC_MIDNIGHT:
+        return "midnight utc" if json_type is JsonType.DATETIMEUTC else "dt+utc_midnight"
+    if subtype is ValueSubtype.BYTES:
+        if not isinstance(value, str):
+            return "bytes"
+        facets = detect_binary_facets(value)
+        if facets is None:
+            return "bytes"
+        label = facets.content.value
+        if facets.encoding is BinaryEncoding.URLSAFE:
+            return f"{label} (url)"
+        return label
+    return None
+
+
 __all__ = [
     "FEATURED_FRACTIONS",
     "FractionMatch",
@@ -266,4 +394,5 @@ __all__ = [
     "ValueSubtype",
     "classify_subtype",
     "match_percent_fraction",
+    "type_label",
 ]

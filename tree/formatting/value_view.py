@@ -19,7 +19,16 @@ from settings import FORMAT_PREVIEW_DECODE_LIMIT_BYTES, SECRET_MASK_CHAR, SECRET
 from tree.codecs.bytes_codec import decode_bytes, detect_binary_facets
 from tree.inference_limits import decode_core, normalize_encoded_text
 from tree.subtypes import MUTED_SUBTYPES, ValueSubtype, classify_subtype
-from tree.types import EMPTY_FAMILY, SECRET_FAMILY, WS_FAMILY, BinaryContent, BinaryEncoding, JsonType, is_binary
+from tree.types import (
+    EMPTY_FAMILY,
+    SECRET_FAMILY,
+    TEXT_FAMILY,
+    WS_FAMILY,
+    BinaryContent,
+    BinaryEncoding,
+    JsonType,
+    is_binary,
+)
 from units import format_bytes
 from units.number_affix import NumberAffix, format_number_affix
 
@@ -243,6 +252,59 @@ def _format_binary(value: object) -> str:
     return f"<{format_bytes(estimated_total)}> | {preview} (`{printable_str}`){size_note}"
 
 
+def _plain_decimal(value: mpq) -> str:
+    """Render a non-negative terminating rational as plain decimal text."""
+    numerator, denominator = value.as_integer_ratio()
+    twos = fives = 0
+    reduced = denominator
+    while reduced % 2 == 0:
+        reduced //= 2
+        twos += 1
+    while reduced % 5 == 0:
+        reduced //= 5
+        fives += 1
+    if reduced != 1:
+        # Stored percents are finite decimals; keep a safe fallback for a
+        # non-terminating internal value.
+        return format(float(value), "f")
+
+    scale = max(twos, fives)
+    scaled = numerator * 10**scale // denominator
+    if scale == 0:
+        return str(scaled)
+    digits = str(scaled).rjust(scale + 1, "0")
+    integer_part = digits[:-scale]
+    fraction_part = digits[-scale:].rstrip("0")
+    return f"{integer_part}.{fraction_part}" if fraction_part else integer_part
+
+
+def _format_percent_preview(value: mpq) -> str:
+    percentage = value * 100
+    if percentage == 0:
+        return "0%"
+    sign = "-" if percentage < 0 else ""
+    magnitude = abs(percentage)
+
+    if magnitude >= 1:
+        # Round to hundredths of a percent, half away from zero, using exact
+        # integer arithmetic instead of a binary float.
+        scaled = magnitude * 100
+        points, remainder = divmod(scaled.numerator, scaled.denominator)
+        if remainder * 2 >= scaled.denominator:
+            points += 1
+        whole, fraction = divmod(points, 100)
+        if fraction == 0:
+            text = str(whole)
+        elif fraction % 10 == 0:
+            text = f"{whole}.{fraction // 10}"
+        else:
+            text = f"{whole}.{fraction:02d}"
+    else:
+        # Below one percent keep every stored digit, in plain notation.
+        text = _plain_decimal(magnitude)
+    return f"{sign}{text}%"
+
+
 def _render(value: Any, json_type: JsonType | None, *, item=None, show_preview: bool = True) -> _Render:
     child_count = item.child_count() if item is not None and json_type in (JsonType.ARRAY, JsonType.OBJECT) else 0
     subtype = classify_subtype(json_type, value, child_count)
@@ -253,8 +315,8 @@ def _render(value: Any, json_type: JsonType | None, *, item=None, show_preview: 
     if json_type in SECRET_FAMILY:
         return _Render(_SECRET_MASK, subtype)
 
-    if json_type in EMPTY_FAMILY:
-        return _Render("<empty>", subtype)
+    if json_type in EMPTY_FAMILY or (json_type in TEXT_FAMILY and value == ""):
+        return _Render('""', subtype)
 
     if json_type in WS_FAMILY and isinstance(value, str):
         return _Render(_elide(_format_ws_preview(value)), subtype)
@@ -267,7 +329,7 @@ def _render(value: Any, json_type: JsonType | None, *, item=None, show_preview: 
             q = value if isinstance(value, mpq) else safe_mpq_from_any(value)
             if q is None:
                 raise ValueError
-            return _Render(f"{float(q * 100):g}%", subtype)
+            return _Render(_format_percent_preview(q), subtype)
         except (TypeError, ValueError):
             return _Render(format_default(value), subtype)
 
@@ -294,14 +356,8 @@ def _spans_for(subtype: ValueSubtype, text: str) -> tuple[Span, ...]:
     if subtype in MUTED_SUBTYPES:
         return (Span(0, len(text)),) if text else ()
 
-    if subtype is ValueSubtype.ROUND_FLOAT:
+    if subtype in (ValueSubtype.ROUND_FLOAT, ValueSubtype.NEGATIVE_ROUND):
         match = _ROUND_FLOAT_SPAN_RE.search(text)
-        if match is not None:
-            return (Span(match.start(), match.end()),)
-        return ()
-
-    if subtype is ValueSubtype.DT_TIMEZONE:
-        match = _OFFSET_SPAN_RE.search(text)
         if match is not None:
             return (Span(match.start(), match.end()),)
         return ()

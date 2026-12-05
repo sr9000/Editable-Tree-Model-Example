@@ -44,7 +44,7 @@ _ELIDE_ELLIPSIS = "\u2026"
 _SPAN_SUBTYPES: frozenset[ValueSubtype] = MUTED_SUBTYPES | frozenset(
     {
         ValueSubtype.ROUND_FLOAT,
-        ValueSubtype.DT_TIMEZONE,
+        ValueSubtype.NEGATIVE_ROUND,
         ValueSubtype.DT_UTC_TIMEZONE,
         ValueSubtype.DT_MIDNIGHT_TZ,
         ValueSubtype.DT_NAIVE_MIDNIGHT,

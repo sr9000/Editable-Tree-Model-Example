@@ -59,4 +59,4 @@ def test_agreement_for_null_and_empty_text(qtbot):
     assert _assert_agreement(model) == "null"
 
     model = JsonTreeModel({"s": ""})
-    assert _assert_agreement(model) == "<empty>"
+    assert _assert_agreement(model) == '""'

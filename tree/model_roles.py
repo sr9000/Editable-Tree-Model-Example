@@ -6,6 +6,7 @@ from PySide6.QtGui import QFont
 from core.raw_numeric import RawNumericValue, describe_reason
 from settings import SECRET_MASK_CHAR, SECRET_MASK_GLYPHS
 from tree.formatting.value_view import format_value
+from tree.subtypes import classify_subtype, type_label
 from tree.types import SECRET_FAMILY, JsonType
 
 JSON_TYPE_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -53,6 +54,13 @@ def display_role_value(item, column: int, is_root_item: bool) -> str:
 
     if column == 2:
         return format_value(item.value, item.json_type, item=item, show_preview=True).text
+
+    if column == 1:
+        json_type = item.json_type
+        child_count = item.child_count() if json_type in (JsonType.ARRAY, JsonType.OBJECT) else 0
+        label = type_label(classify_subtype(json_type, item.value, child_count), json_type, item.value, child_count)
+        if label is not None:
+            return label
 
     data = item.data(column)
     match data:
