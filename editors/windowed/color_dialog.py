@@ -44,6 +44,10 @@ def create_color_picker(
     the dialog is hidden. A plain instance releases the blocker correctly.
     """
     dialog = QColorDialog(parent)
+    # Use the Qt widget picker everywhere: the native picker on some desktops
+    # remembers an unrelated last colour (e.g. BF4040) and does not reliably
+    # start from the item's current value.
+    dialog.setOption(QColorDialog.ColorDialogOption.DontUseNativeDialog, True)
     if with_alpha:
         # Enable alpha before setting the colour: the constructor's
         # currentColor path drops the alpha when the channel is disabled.
