@@ -15,7 +15,7 @@ from core.raw_numeric import REASON_UNKNOWN, RawNumericValue, raw_numeric_text_i
 from core.safe_mpq import parse_mpq, safe_mpq_from_any
 from mpq2py import mpq_serialization
 from settings import NUMBER_AFFIX_MAX_LEN
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
+from tree.codecs.bytes_codec import decode_detected, detect_binary_facets, encode_bytes
 from tree.codecs.color_codec import normalize_color_string
 from tree.stubs import (
     stub_bytes_raw,
@@ -27,7 +27,7 @@ from tree.stubs import (
     stub_percent,
     stub_string,
 )
-from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, JsonType, is_binary, is_urlsafe, standard_equivalent
+from tree.types import TEXT_FAMILY, TEXT_MULTI_FAMILY, BinaryContent, BinaryEncoding, JsonType, is_binary
 from units.number_affix import AffixKind, NumberAffix, format_number_affix, parse_number_affix
 
 # ---------------------------------------------------------------------------
@@ -312,11 +312,9 @@ def _try_parse_temporal(json_type: JsonType, value: Any, *, allow_expensive: boo
 def _looks_valid_for(json_type: JsonType, value: str) -> bool:
     """Return True iff *value* is a valid encoded representation for *json_type*."""
 
-    try:
-        decode_bytes(value, json_type)
-        return True
-    except Exception:
+    if not is_binary(json_type):
         return False
+    return detect_binary_facets(value) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -431,11 +429,11 @@ def coerce_value_for_type(
                 # Keep temporal transitions safe: if temporal parsing fails,
                 # use the normal fallback path instead of reinterpreting raw digits.
                 return (False, None) if strict else (True, stub_integer())
-            # bytes-family → decoded length is a meaningful integer
+            # bytes → decoded length is a meaningful integer
             if isinstance(value, str) and is_binary(old_type):
 
                 try:
-                    return True, len(decode_bytes(value, old_type))
+                    return True, len(decode_detected(value))
                 except Exception:
                     pass
             try:
@@ -539,11 +537,11 @@ def coerce_value_for_type(
                     return True, str(value.number)
             if isinstance(value, bool):
                 return True, "true" if value else "false"
-            # Bytes-family → decode and surface the underlying text when printable.
+            # Bytes → decode and surface the underlying text when printable.
             if isinstance(value, str) and is_binary(old_type):
 
                 try:
-                    raw = decode_bytes(value, old_type)
+                    raw = decode_detected(value)
                 except Exception:
                     raw = None
                 if raw is not None:
@@ -569,35 +567,30 @@ def coerce_value_for_type(
                 return True, parsed
             return True, _now_for_type(json_type)
 
-        # 3.4: encode-on-switch; use old_type for lossless cross-format re-encoding
+        # Encode-on-switch. Content and encoding are derived facets; a value
+        # that already decodes is kept verbatim, while anything else becomes a
+        # raw base64 payload.
         case _ if is_binary(json_type):
 
             if value is None:
-                return (True, "") if strict else (True, encode_bytes(stub_bytes_raw(), json_type))
-            # 1) already a valid encoded string for the requested kind → keep,
-            #    unless a URL-safe target still carries standard-only symbols.
+                return (
+                    (True, "")
+                    if strict
+                    else (True, encode_bytes(stub_bytes_raw(), BinaryContent.BYTES, BinaryEncoding.BASE64))
+                )
             if isinstance(value, str) and _looks_valid_for(json_type, value):
-                if not (is_urlsafe(json_type) and ("+" in value or "/" in value)):
-                    return True, value
-            # 2) re-encode from a known binary source, or from standard base64
-            #    when the target is the URL-safe variant.
-            if isinstance(value, str) and value:
-                source_type = old_type if is_binary(old_type) else standard_equivalent(json_type)
-                if _looks_valid_for(source_type, value):
-                    try:
-                        raw = decode_bytes(value, source_type)
-                        return True, encode_bytes(raw, json_type)
-                    except Exception:
-                        pass
-            # 3) raw bytes → encode
+                return True, value
             if isinstance(value, (bytes, bytearray, memoryview)):
-                return True, encode_bytes(bytes(value), json_type)
-            # 4) fallback: encode text representation as UTF-8
+                return True, encode_bytes(bytes(value), BinaryContent.BYTES, BinaryEncoding.BASE64)
             if isinstance(value, str):
                 if not value:
-                    return (True, "") if strict else (True, encode_bytes(stub_bytes_raw(), json_type))
-                return True, encode_bytes(value.encode("utf-8"), json_type)
-            return True, encode_bytes(str(value).encode("utf-8"), json_type)
+                    return (
+                        (True, "")
+                        if strict
+                        else (True, encode_bytes(stub_bytes_raw(), BinaryContent.BYTES, BinaryEncoding.BASE64))
+                    )
+                return True, encode_bytes(value.encode("utf-8"), BinaryContent.BYTES, BinaryEncoding.BASE64)
+            return True, encode_bytes(str(value).encode("utf-8"), BinaryContent.BYTES, BinaryEncoding.BASE64)
 
         case JsonType.ARRAY:
             if isinstance(value, list):
@@ -634,8 +627,7 @@ def compute_editable(json_type: JsonType, value: Any, editable_blob_limit: int) 
             case _ if is_binary(json_type):
                 if not isinstance(value, str):
                     return False
-                decode_bytes(value, json_type)
-                return True
+                return detect_binary_facets(value) is not None
             case _:
                 return True
     except (binascii.Error, zlib.error, OSError, ValueError, TypeError):

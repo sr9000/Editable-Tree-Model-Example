@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
-from tree.codecs.bytes_codec import decode_bytes
+from tree.codecs.bytes_codec import decode_detected
 from tree.item import JsonTreeItem
 from tree.types import TEXT_FAMILY, JsonType, is_binary
 from units import counts, format_bytes
@@ -38,7 +38,7 @@ def size_hint_for_item(item: JsonTreeItem) -> str | None:
         return f"{counts(item.child_count())} keys"
     if is_binary(item.json_type):
         try:
-            raw = decode_bytes(str(item.value or ""), item.json_type)
+            raw = decode_detected(str(item.value or ""))
         except Exception:
             return None
         return format_bytes(len(raw))

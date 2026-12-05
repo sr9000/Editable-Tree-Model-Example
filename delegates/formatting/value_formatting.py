@@ -9,9 +9,9 @@ from core.safe_mpq import safe_mpq_from_any
 from mpq2py import mpq_serialization
 from settings import FORMAT_PREVIEW_DECODE_LIMIT_BYTES, SECRET_MASK_CHAR, SECRET_MASK_GLYPHS
 from themes.spec import TypeStyle
-from tree.codecs.bytes_codec import decode_bytes
+from tree.codecs.bytes_codec import decode_bytes, detect_binary_facets
 from tree.inference_limits import decode_core, normalize_encoded_text
-from tree.types import EMPTY_FAMILY, SECRET_FAMILY, WS_FAMILY, JsonType, is_binary, is_urlsafe
+from tree.types import EMPTY_FAMILY, SECRET_FAMILY, WS_FAMILY, BinaryContent, BinaryEncoding, JsonType, is_binary
 from units import format_bytes
 from units.number_affix import NumberAffix, format_number_affix
 
@@ -172,32 +172,36 @@ def format_with_type(value, json_type: JsonType | None, *, item=None, show_previ
 
     if is_binary(json_type):
         try:
+            facets = detect_binary_facets(value) if isinstance(value, str) else None
             if isinstance(value, str):
                 # Estimate decoded size from the normalised payload, then cap work.
                 normalized = normalize_encoded_text(value)
                 core = normalized.rstrip("=")
                 estimated_total = (len(core) * 3) // 4
                 truncated = estimated_total > FORMAT_PREVIEW_DECODE_LIMIT_BYTES
+                if facets is None:
+                    raise ValueError("undecodable bytes value")
                 if truncated:
                     max_core_chars = ((FORMAT_PREVIEW_DECODE_LIMIT_BYTES + 2) // 3) * 4
-                    raw = decode_core(core[:max_core_chars], urlsafe=is_urlsafe(json_type))
-                    if json_type in (JsonType.ZLIB, JsonType.ZLIB_URL):
+                    prefix = decode_core(core[:max_core_chars], urlsafe=facets.encoding is BinaryEncoding.URLSAFE)
+                    if facets.content is BinaryContent.ZLIB:
                         import zlib
 
                         try:
-                            raw = zlib.decompress(raw)
+                            prefix = zlib.decompress(prefix)
                         except Exception:
                             pass
-                    elif json_type in (JsonType.GZIP, JsonType.GZIP_URL):
+                    elif facets.content is BinaryContent.GZIP:
                         import gzip
 
                         try:
-                            raw = gzip.decompress(raw)
+                            prefix = gzip.decompress(prefix)
                         except Exception:
                             pass
+                    raw = prefix
                 else:
                     # Small enough to decode fully
-                    raw = decode_bytes(value, json_type)
+                    raw = decode_bytes(value, facets.content, facets.encoding)
             else:
                 raw = bytes(value)
                 estimated_total = len(raw)

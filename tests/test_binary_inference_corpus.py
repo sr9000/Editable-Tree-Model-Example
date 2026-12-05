@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tree.codecs.bytes_codec import detect_binary_facets
 from tree.types import parse_json_type
 
 _CORPUS = Path(__file__).parent / "fixtures" / "binary_inference_cases.json"
@@ -27,6 +28,13 @@ def test_corpus_entry(category, case_id, entry):
     else:
         assert got == entry["expected"], f"{case_id} inferred {got}"
 
+    if entry.get("expected_content") is None:
+        return
+    facets = detect_binary_facets(entry["value"])
+    assert facets is not None, f"{case_id} did not decode"
+    assert facets.content.value == entry["expected_content"], f"{case_id} content drifted"
+    assert facets.encoding.value == entry["expected_encoding"], f"{case_id} encoding drifted"
+
 
 def test_every_entry_records_the_required_fields():
     data = json.loads(_CORPUS.read_text(encoding="utf-8"))
@@ -34,7 +42,7 @@ def test_every_entry_records_the_required_fields():
         if category == "_meta":
             continue
         for case_id, entry in entries.items():
-            for field in ("value", "expected", "current", "why"):
+            for field in ("value", "expected", "current", "why", "expected_content", "expected_encoding"):
                 assert field in entry, f"{category}::{case_id} missing {field}"
 
 

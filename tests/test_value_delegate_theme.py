@@ -12,7 +12,7 @@ from documents.tab import JsonTab
 from themes import DARK_DEFAULT, LIGHT_DEFAULT, parse_theme_mapping
 from tree.codecs.bytes_codec import encode_bytes
 from tree.model import JsonTreeModel
-from tree.types import JsonType
+from tree.types import BinaryContent, BinaryEncoding, JsonType
 from units.number_affix import AffixKind, NumberAffix
 
 
@@ -78,12 +78,7 @@ def _index_for_type(json_type: JsonType):
         JsonType.DATETIME: "2024-06-01 12:34:56",
         JsonType.DATETIMEUTC: "2024-06-01T12:34:56Z",
         JsonType.DATETIMEZONE: "2024-06-01T12:34:56+00:00",
-        JsonType.BYTES: "dGVzdA==",
-        JsonType.ZLIB: encode_bytes(b"test", JsonType.ZLIB),
-        JsonType.GZIP: encode_bytes(b"test", JsonType.GZIP),
-        JsonType.BYTES_URL: encode_bytes(b"test", JsonType.BYTES_URL),
-        JsonType.ZLIB_URL: encode_bytes(b"test", JsonType.ZLIB_URL),
-        JsonType.GZIP_URL: encode_bytes(b"test", JsonType.GZIP_URL),
+        JsonType.BYTES: encode_bytes(b"test", BinaryContent.BYTES, BinaryEncoding.BASE64),
         JsonType.NULL: None,
         JsonType.OBJECT: {},
         JsonType.ARRAY: [],

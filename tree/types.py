@@ -1,7 +1,6 @@
-import gzip
 import logging
 import re
-import zlib
+from dataclasses import dataclass
 from datetime import date, timezone
 from enum import StrEnum
 from typing import Any
@@ -18,6 +17,31 @@ from tree.inference_limits import decode_base64_candidate
 from units.number_affix import AffixKind, NumberAffix, parse_number_affix
 
 LOGGER = logging.getLogger(__name__)
+
+
+class BinaryContent(StrEnum):
+    """Derived content facet of a :attr:`JsonType.BYTES` value."""
+
+    BYTES = "bytes"
+    ZLIB = "zlib"
+    GZIP = "gzip"
+
+
+class BinaryEncoding(StrEnum):
+    """Derived alphabet facet of a :attr:`JsonType.BYTES` value."""
+
+    BASE64 = "base64"
+    URLSAFE = "urlsafe"
+
+
+@dataclass(frozen=True)
+class BinaryFacets:
+    """Derived ``(content, encoding)`` pair for a bytes value."""
+
+    content: BinaryContent
+    encoding: BinaryEncoding
+
+
 # Compatibility-only regex kept for perf probes/import stability.
 # Actual base64 inference now uses ``base64_syntax_valid()`` plus the persisted
 # minimum-length guard in ``_looks_like_base64()``.
@@ -171,23 +195,11 @@ def parse_json_type(value: Any) -> "JsonType":
             if _is_ws_only(s):
                 return _ws_type_for(s)
 
-            binary = _binary_payload(s)
-            if binary is not None:
-                raw, urlsafe = binary
-
-                try:
-                    zlib.decompress(raw)
-                    return JsonType.ZLIB_URL if urlsafe else JsonType.ZLIB
-                except Exception:
-                    pass
-
-                try:
-                    gzip.decompress(raw)
-                    return JsonType.GZIP_URL if urlsafe else JsonType.GZIP
-                except Exception:
-                    pass
-
-                return JsonType.BYTES_URL if urlsafe else JsonType.BYTES
+            if _binary_payload(s) is not None:
+                # Content and encoding are derived facets, not stored types.
+                # Defer the (potentially expensive) decompression probe to the
+                # binary codec so plain inference stays cheap.
+                return JsonType.BYTES
 
             if _looks_like_multiline_text(s):
                 return JsonType.TEXT if _contains_non_ascii(s) else JsonType.MULTILINE
@@ -279,13 +291,9 @@ class JsonType(StrEnum):
     DATETIMEUTC = "datetime utc"
     DATETIMEZONE = "dt+timezone"
 
-    # Advanced Text Encoding
-    BYTES = "bytes"  # base64
-    ZLIB = "zlib"  # base64+zlib
-    GZIP = "gzip"  # base64+gzip
-    BYTES_URL = "bytes (url)"  # base64url
-    ZLIB_URL = "zlib (url)"  # base64url+zlib
-    GZIP_URL = "gzip (url)"  # base64url+gzip
+    # Advanced Text Encoding. Content and encoding are derived facets
+    # (BinaryContent / BinaryEncoding), never separate JsonType members.
+    BYTES = "bytes"
 
     # Color (HTML hex format with leading #)
     COLOR_RGB = "rgb"  # #rgb / #rrggbb
@@ -381,56 +389,13 @@ BASIC_USER_SELECTABLE_TYPES: tuple[JsonType, ...] = (
     JsonType.NULL,
 )
 
-# Binary value family: standard and URL-safe base64, each optionally compressed.
-BINARY_FAMILY: frozenset[JsonType] = frozenset(
-    {
-        JsonType.BYTES,
-        JsonType.ZLIB,
-        JsonType.GZIP,
-        JsonType.BYTES_URL,
-        JsonType.ZLIB_URL,
-        JsonType.GZIP_URL,
-    }
-)
-_COMPRESSED_FAMILY: frozenset[JsonType] = frozenset(
-    {JsonType.ZLIB, JsonType.GZIP, JsonType.ZLIB_URL, JsonType.GZIP_URL}
-)
-_URLSAFE_FAMILY: frozenset[JsonType] = frozenset({JsonType.BYTES_URL, JsonType.ZLIB_URL, JsonType.GZIP_URL})
-_STANDARD_EQUIVALENT: dict[JsonType, JsonType] = {
-    JsonType.BYTES_URL: JsonType.BYTES,
-    JsonType.ZLIB_URL: JsonType.ZLIB,
-    JsonType.GZIP_URL: JsonType.GZIP,
-}
-_URLSAFE_EQUIVALENT: dict[JsonType, JsonType] = {
-    JsonType.BYTES: JsonType.BYTES_URL,
-    JsonType.ZLIB: JsonType.ZLIB_URL,
-    JsonType.GZIP: JsonType.GZIP_URL,
-}
+# Binary value family: one bytes type, with derived content/encoding facets.
+BINARY_FAMILY: frozenset[JsonType] = frozenset({JsonType.BYTES})
 
 
-def is_binary(json_type: JsonType) -> bool:
-    """Return True for any binary value type (standard or URL-safe)."""
+def is_binary(json_type: JsonType | None) -> bool:
+    """Return True for the single binary value type."""
     return json_type in BINARY_FAMILY
-
-
-def is_compressed(json_type: JsonType) -> bool:
-    """Return True for binary types whose payload is zlib/gzip compressed."""
-    return json_type in _COMPRESSED_FAMILY
-
-
-def is_urlsafe(json_type: JsonType) -> bool:
-    """Return True for binary types that use the URL-safe base64 alphabet."""
-    return json_type in _URLSAFE_FAMILY
-
-
-def standard_equivalent(json_type: JsonType) -> JsonType:
-    """Return the standard-alphabet counterpart of a binary type, else itself."""
-    return _STANDARD_EQUIVALENT.get(json_type, json_type)
-
-
-def urlsafe_equivalent(json_type: JsonType) -> JsonType:
-    """Return the URL-safe counterpart of a binary type, else itself."""
-    return _URLSAFE_EQUIVALENT.get(json_type, json_type)
 
 
 SECRET_FAMILY: frozenset[JsonType] = frozenset({JsonType.SECRET_LINE, JsonType.SECRET_TEXT})

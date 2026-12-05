@@ -105,7 +105,7 @@ def test_value_delegate_formats_urlsafe_binary_cells_as_size():
     model = JsonTreeModel({"blob": encoded})
     type_index = model.index(0, 1, QModelIndex())
     value_index = model.index(0, 2, QModelIndex())
-    assert model.setData(type_index, JsonType.BYTES_URL, Qt.ItemDataRole.EditRole)
+    assert model.setData(type_index, JsonType.BYTES, Qt.ItemDataRole.EditRole)
 
     delegate = ValueDelegate()
     option = QStyleOptionViewItem()

@@ -30,7 +30,7 @@ from editors.windowed.color_dialog import create_color_picker
 from editors.windowed.hex_dialog import QHexDialog
 from editors.windowed.multiline_dialog import QMultilineDialog
 from state.edit_limits import get_multiline_edit_warning_limit_chars, get_string_edit_warning_limit_chars
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
+from tree.codecs.bytes_codec import decode_bytes, detect_binary_facets, encode_bytes
 from tree.codecs.color_codec import color_to_html, parse_color
 from tree.item import JsonTreeItem
 from tree.types import TEXT_LINE_FAMILY, TEXT_MULTI_FAMILY, JsonType
@@ -220,9 +220,13 @@ def create_value_editor(
             dialog.open()
             return None
 
-        case JsonType.BYTES | JsonType.ZLIB | JsonType.GZIP:
+        case JsonType.BYTES:
+            facets = detect_binary_facets(item.value if isinstance(item.value, str) else "")
+            if facets is None:
+                _notify_status(delegate, parent, "Decode failed: invalid base64 payload", 4000)
+                return None
             try:
-                decoded = decode_bytes(item.value, item.json_type)
+                decoded = decode_bytes(item.value, facets.content, facets.encoding)
             except (ValueError, OSError, zlib.error, binascii.Error) as exc:
                 _notify_status(delegate, parent, f"Decode failed: {exc}", 4000)
                 return None
@@ -236,7 +240,7 @@ def create_value_editor(
             def _save_binary(data: bytes) -> None:
                 if not pidx.isValid():
                     return
-                encoded = encode_bytes(data, item.json_type)
+                encoded = encode_bytes(data, facets.content, facets.encoding)
                 _commit(delegate, pidx, encoded, Qt.ItemDataRole.EditRole, host=parent)
 
             QHexDialog(parent=parent, data=decoded, callback=_save_binary).open()

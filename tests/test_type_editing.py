@@ -7,9 +7,9 @@ from PySide6.QtWidgets import QAbstractItemView, QApplication, QComboBox, QLineE
 from core.raw_numeric import RawNumericValue
 from delegates.type_delegate import JsonTypeDelegate
 from documents.tab import JsonTab
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
+from tree.codecs.bytes_codec import decode_detected, encode_bytes
 from tree.model import JsonTreeModel
-from tree.types import JsonType
+from tree.types import BinaryContent, BinaryEncoding, JsonType
 from units.number_affix import AffixKind, NumberAffix
 
 
@@ -434,9 +434,9 @@ def test_bool_to_string_undo_redo(qtbot):
     assert item.value == "true"
 
 
-def test_bytes_to_zlib_undo_redo(qtbot):
+def test_bytes_to_text_undo_redo(qtbot):
     raw = b"my lovely bytes! " * 10
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
+    bytes_b64 = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     tab = JsonTab(lambda *_: None, data={"blob": bytes_b64})
     qtbot.addWidget(tab)
 
@@ -445,21 +445,21 @@ def test_bytes_to_zlib_undo_redo(qtbot):
     assert item.json_type is JsonType.BYTES
 
     type_idx = tab.model.index(0, 1, QModelIndex())
-    tab.editing.commands.push_change_type(type_idx, JsonType.ZLIB)
+    tab.editing.commands.push_change_type(type_idx, JsonType.STRING)
 
     item = tab.model.get_item(tab.model.index(0, 0, QModelIndex()))
-    assert item.json_type is JsonType.ZLIB
-    assert decode_bytes(item.value, JsonType.ZLIB) == raw
+    assert item.json_type is JsonType.STRING
+    assert item.value == raw.decode("ascii")
 
     tab.undo_stack.undo()
     item = tab.model.get_item(tab.model.index(0, 0, QModelIndex()))
     assert item.json_type is JsonType.BYTES
-    assert decode_bytes(item.value, JsonType.BYTES) == raw
+    assert decode_detected(item.value) == raw
 
     tab.undo_stack.redo()
     item = tab.model.get_item(tab.model.index(0, 0, QModelIndex()))
-    assert item.json_type is JsonType.ZLIB
-    assert decode_bytes(item.value, JsonType.ZLIB) == raw
+    assert item.json_type is JsonType.STRING
+    assert item.value == raw.decode("ascii")
 
 
 def test_array_to_object_undo_redo(qtbot):

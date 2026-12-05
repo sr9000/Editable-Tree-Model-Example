@@ -201,8 +201,9 @@ Warning Limits ▸ Base64 inference minimum bytes…** and counts decoded
 payload bytes. Inferred types are recomputed when a file is loaded; pin
 a type explicitly to override detection.
 
-1. Select a `bytes`, `zlib`, `gzip`, `bytes (url)`, `zlib (url)` or
-   `gzip (url)` value.
+1. Select a `bytes` value. Its content (`bytes`, `zlib`, `gzip`) and
+   encoding (`base64`, `urlsafe`) are derived from the stored text, not
+   separate types.
 2. Right-click the row.
 3. Use **Attach from…** to encode a file into the cell, or **Save
    as…** to decode the cell to disk.

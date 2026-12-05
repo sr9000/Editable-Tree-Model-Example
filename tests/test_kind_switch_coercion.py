@@ -24,10 +24,10 @@ from core.datetime_parsing.enums import DateTimeCategory
 from core.datetime_parsing.nano_time import NanoTime
 from core.datetime_parsing.regex import parse_datetime_text
 from core.raw_numeric import REASON_OVERFLOW, REASON_UNDERFLOW, RawNumericValue
-from tree.codecs.bytes_codec import decode_bytes, encode_bytes
+from tree.codecs.bytes_codec import decode_detected, encode_bytes
 from tree.item_coercion import coerce_value_for_type
 from tree.model import JsonTreeModel
-from tree.types import JsonType
+from tree.types import BinaryContent, BinaryEncoding, JsonType
 from units.number_affix import AffixKind, NumberAffix, format_number_affix
 
 # ---------------------------------------------------------------------------
@@ -454,50 +454,18 @@ def test_string_to_bytes_encodes_utf8():
     assert raw == b"hello"
 
 
-def test_string_to_zlib_compresses_utf8():
-    result = _coerce(JsonType.ZLIB, "hello world")
-    raw_b64 = base64.b64decode(result)
-    assert zlib.decompress(raw_b64) == b"hello world"
-
-
-def test_string_to_gzip_compresses_utf8():
-    result = _coerce(JsonType.GZIP, "hello world")
-    raw_b64 = base64.b64decode(result)
-    assert gzip.decompress(raw_b64) == b"hello world"
-
-
 def test_none_to_bytes_gives_stub_payload():
-    """None → BYTES/ZLIB/GZIP yields a friendly placeholder payload (saint coercion)."""
-    for kind in (JsonType.BYTES, JsonType.ZLIB, JsonType.GZIP):
-        result = _coerce(kind, None)
-        assert isinstance(result, str)
-        assert result, f"{kind} stub must not be empty"
-        # Must round-trip back to bytes through its own codec.
-        assert decode_bytes(result, kind)  # raises on failure
-
-
-def test_bytes_to_zlib_recompresses():
-    """BYTES → ZLIB must decode the raw bytes, then re-compress, not encode the b64 string."""
-    raw = b"some binary data"
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
-
-    # Cross-format re-encode: old_type=BYTES, new_type=ZLIB
-    result = _coerce(JsonType.ZLIB, bytes_b64, old_type=JsonType.BYTES)
-    recovered = decode_bytes(result, JsonType.ZLIB)
-    assert recovered == raw, "BYTES→ZLIB must preserve the underlying raw bytes"
-
-
-def test_zlib_to_gzip_recompresses():
-    raw = b"compress me"
-    zlib_b64 = encode_bytes(raw, JsonType.ZLIB)
-    result = _coerce(JsonType.GZIP, zlib_b64, old_type=JsonType.ZLIB)
-    recovered = decode_bytes(result, JsonType.GZIP)
-    assert recovered == raw
+    """None → BYTES yields a friendly placeholder payload (saint coercion)."""
+    result = _coerce(JsonType.BYTES, None)
+    assert isinstance(result, str)
+    assert result, "BYTES stub must not be empty"
+    # Must round-trip back to bytes through the codec.
+    assert decode_detected(result) is not None
 
 
 def test_bytes_already_valid_kept_unchanged():
     raw = b"unchanged"
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
+    bytes_b64 = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     result = _coerce(JsonType.BYTES, bytes_b64)
     assert result == bytes_b64
 
@@ -511,22 +479,22 @@ def test_bytes_to_string_decodes_printable_text():
     """A BYTES value that holds UTF-8 text must surface as that text in STRING,
     not as the base64 representation."""
     raw = b"hello world"
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
+    bytes_b64 = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     result = _coerce(JsonType.STRING, bytes_b64, old_type=JsonType.BYTES)
     assert result == "hello world"
 
 
 def test_zlib_to_string_decodes_printable_text():
     raw = "Привет, мир!".encode("utf-8")  # non-ASCII printable UTF-8
-    zlib_b64 = encode_bytes(raw, JsonType.ZLIB)
-    result = _coerce(JsonType.UNICODE, zlib_b64, old_type=JsonType.ZLIB)
+    zlib_b64 = encode_bytes(raw, BinaryContent.ZLIB, BinaryEncoding.BASE64)
+    result = _coerce(JsonType.UNICODE, zlib_b64, old_type=JsonType.BYTES)
     assert result == "Привет, мир!"
 
 
 def test_gzip_to_string_decodes_printable_text():
     raw = b"some readable text"
-    gzip_b64 = encode_bytes(raw, JsonType.GZIP)
-    result = _coerce(JsonType.STRING, gzip_b64, old_type=JsonType.GZIP)
+    gzip_b64 = encode_bytes(raw, BinaryContent.GZIP, BinaryEncoding.BASE64)
+    result = _coerce(JsonType.STRING, gzip_b64, old_type=JsonType.BYTES)
     assert result == "some readable text"
 
 
@@ -534,7 +502,7 @@ def test_bytes_to_string_keeps_base64_when_non_printable():
     """Non-printable bytes (e.g. PNG header) must NOT be silently mangled —
     we keep the base64 encoded form so the user sees something useful."""
     raw = b"\x89PNG\r\n\x1a\n\x00\x01\x02\x03"  # PNG magic + binary
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
+    bytes_b64 = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     result = _coerce(JsonType.STRING, bytes_b64, old_type=JsonType.BYTES)
     assert result == bytes_b64
 
@@ -544,7 +512,7 @@ def test_bytes_to_string_full_round_trip_through_item(qtbot):
     from documents.tab import JsonTab
 
     raw = b"the answer is 42 " * 5
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
+    bytes_b64 = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     tab = JsonTab(lambda *_: None, data={"blob": bytes_b64})
     qtbot.addWidget(tab)
 
@@ -717,7 +685,7 @@ def test_bytes_to_integer_returns_decoded_length():
     """Switching from a bytes-family kind to INTEGER returns the underlying
     byte length, which is meaningful (file/blob size)."""
     raw = b"hello"  # 5 bytes
-    bytes_b64 = encode_bytes(raw, JsonType.BYTES)
+    bytes_b64 = encode_bytes(raw, BinaryContent.BYTES, BinaryEncoding.BASE64)
     result = _coerce(JsonType.INTEGER, bytes_b64, old_type=JsonType.BYTES)
     assert result == 5
 
@@ -796,17 +764,9 @@ def test_array_to_object_morph_no_children_is_ok():
     assert item.child_count() == 0
 
 
-def test_bytes_to_bytes_url_uses_urlsafe_alphabet():
-    raw = b"\xfb\xff" * 40
-    standard = base64.b64encode(raw).decode("ascii")
-    result = _coerce(JsonType.BYTES_URL, standard, old_type=JsonType.BYTES)
-    assert "-" in result and "_" in result
-    assert decode_bytes(result, JsonType.BYTES_URL) == raw
-
-
-def test_bytes_url_to_bytes_uses_standard_alphabet():
+def test_urlsafe_bytes_value_is_kept_unchanged():
     raw = b"\xfb\xff" * 40
     urlsafe = base64.urlsafe_b64encode(raw).decode("ascii")
-    result = _coerce(JsonType.BYTES, urlsafe, old_type=JsonType.BYTES_URL)
-    assert "+" in result and "/" in result
-    assert decode_bytes(result, JsonType.BYTES) == raw
+    result = _coerce(JsonType.BYTES, urlsafe, old_type=JsonType.BYTES)
+    assert result == urlsafe
+    assert decode_detected(result) == raw

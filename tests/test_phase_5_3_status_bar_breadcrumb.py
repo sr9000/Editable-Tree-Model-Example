@@ -44,4 +44,4 @@ def test_breadcrumb_size_hint_for_urlsafe_binary(qtbot):
 
     blob_index = tab.model.index(0, 0, QModelIndex())
     tab.view.setCurrentIndex(tab.view_controller.source_to_view(blob_index))
-    assert tab.view_state.breadcrumb.hint_text() == "(bytes (url), 128 byte)"
+    assert tab.view_state.breadcrumb.hint_text() == "(bytes, 128 byte)"

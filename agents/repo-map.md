@@ -44,8 +44,9 @@ Model".
   how data is handled. Don't scatter type logic in the UI.
 - **Binary inference guard**: Automatic binary detection in `tree/types.py` normalises whitespace, then requires both a
   strict character-class check (lower + upper + digit + symbol) and a canonical base64 round-trip, plus a persisted
-  decoded-payload size gate from `QSettings` (`edit_limits/binary_min_bytes`, default `100`). Six binary types exist:
-  `bytes`, `zlib`, `gzip` and their URL-safe `bytes (url)` / `zlib (url)` / `gzip (url)` variants.
+  decoded-payload size gate from `QSettings` (`edit_limits/binary_min_bytes`, default `100`). There is one `bytes` type;
+  its content (`bytes`, `zlib`, `gzip`) and encoding (`base64`, `urlsafe`) are derived facets in
+  `tree/codecs/bytes_codec.py`, never stored in the document or the type enum.
 - **Surgical Model Updates**: The `DiffApplier` (`undo/diff.py`) is used during Undo/Redo to emit minimal Qt signals.
   This preserves UI state like selection and expansion that would be lost on a full model reset.
   **Important**: `DiffApplier.apply()` bypasses `JsonTreeItem.set_data()` — special type handling (e.g., `RAW_FLOAT`
@@ -185,7 +186,7 @@ core/
 tree/
 ├── codecs/                  Encode/decode for binary and color types.
 │   ├── __init__.py
-│   ├── bytes_codec.py       decode_bytes / encode_bytes for BYTES/ZLIB/GZIP.
+│   ├── bytes_codec.py       detect_binary_facets and decode/encode for the one BYTES type.
 │   └── color_codec.py       parse_color / color_to_html / normalize_color_string.
 ├── filter_proxy.py          Search/filter proxy model.
 ├── inference_limits.py      Persisted thresholds for type inference.
