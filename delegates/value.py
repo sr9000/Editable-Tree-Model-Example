@@ -1,10 +1,18 @@
-from PySide6.QtCore import QAbstractItemModel, QModelIndex, QPersistentModelIndex, QPointF, QSortFilterProxyModel, Qt
+from PySide6.QtCore import (
+    QAbstractItemModel,
+    QModelIndex,
+    QPersistentModelIndex,
+    QPointF,
+    QSizeF,
+    QSortFilterProxyModel,
+    Qt,
+)
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
     QFontDatabase,
-    QFontMetrics,
+    QFontMetricsF,
     QIcon,
     QPainter,
     QPalette,
@@ -341,11 +349,16 @@ class ValueDelegate(_TextEditorDelegateBase):
         text_rect = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, option, option.widget)
         if text_rect.isEmpty():
             text_rect = option.rect  # fallback to full cell
+        # The native item-view text path insets the sub-element rect by the
+        # style's focus-frame margin. Apply the same inset so a spanned value
+        # starts at the same x as a plain one.
+        text_margin = style.pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, None, option.widget) + 1
+        text_rect = text_rect.adjusted(text_margin, 0, -text_margin, 0)
         if text_rect.width() <= 0 or text_rect.height() <= 0:
             return
 
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        metrics = QFontMetrics(option.font)
+        metrics = QFontMetricsF(option.font)
         elided = metrics.elidedText(text, option.textElideMode, text_rect.width())
         if not elided:
             return
@@ -363,9 +376,9 @@ class ValueDelegate(_TextEditorDelegateBase):
 
         text_option = QTextOption()
         text_option.setWrapMode(QTextOption.WrapMode.NoWrap)
-        text_option.setAlignment(
-            option.displayAlignment or (Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-        )
+        # The layout is positioned as a whole below, so it must not align the
+        # line inside the full text rectangle a second time.
+        text_option.setAlignment(Qt.AlignmentFlag.AlignLeft)
         if option.direction == Qt.LayoutDirection.RightToLeft:
             text_option.setTextDirection(Qt.LayoutDirection.RightToLeft)
 
@@ -378,11 +391,18 @@ class ValueDelegate(_TextEditorDelegateBase):
         line.setPosition(QPointF(0, 0))
         layout.endLayout()
 
-        y = text_rect.top() + (text_rect.height() - line.height()) / 2.0
+        # Match the style's own text rectangle and baseline instead of adding
+        # a manual centring inset: align the layout's natural box inside the
+        # sub-element rect and draw at the same ascent as a native line.
+        alignment = option.displayAlignment or (Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        layout_size = QSizeF(line.naturalTextWidth(), line.height()).toSize()
+        aligned = QStyle.alignedRect(option.direction, alignment, layout_size, text_rect)
+        baseline = aligned.top() + line.ascent()
+
         painter.save()
         try:
             painter.setClipRect(text_rect)
-            layout.draw(painter, QPointF(text_rect.left(), y))
+            layout.draw(painter, QPointF(aligned.left(), baseline - line.ascent()))
         finally:
             painter.restore()
 

@@ -6,6 +6,7 @@ from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QMenu
 
+import documents.states.editing.subtype_controller as subtype_controller
 from documents.tab import JsonTab
 from tree_actions.context_menu import show_context_menu
 
@@ -98,6 +99,81 @@ def test_alt_t_checks_the_current_target(qtbot):
     _select(tab, (1,))
     menu = _open_alt_t(tab)
     assert _action(menu, "1/3  percent ~1/3").isChecked()
+    _close_menus(tab)
+
+
+def test_state_targets_share_one_exclusive_radio_group(qtbot):
+    tab = _make_tab(qtbot, {"a": 3.0})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    rounded = _action(menu, "Round")
+    assert rounded.isCheckable()
+    assert rounded.isChecked()
+    group = rounded.actionGroup()
+    assert group is not None
+    assert group.isExclusive()
+
+    round_negative = _action(menu, "Round negative")
+    assert not round_negative.isCheckable()
+    assert round_negative.actionGroup() is None
+
+    negate = _action(menu, "Negate")
+    assert not negate.isCheckable()
+    assert negate.actionGroup() is None
+
+    checked = [action for action in menu.actions() if action.isCheckable() and action.isChecked()]
+    assert checked == [rounded]
+    _close_menus(tab)
+
+
+def test_round_negative_is_a_plain_action(qtbot):
+    tab = _make_tab(qtbot, {"a": 3.7})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    round_negative = _action(menu, "Round negative")
+    assert not round_negative.isCheckable()
+    assert round_negative.actionGroup() is None
+    assert not round_negative.text().startswith(subtype_controller._CHECK_MARK)
+    _close_menus(tab)
+
+
+def test_disagreeing_selection_marks_no_state_target(qtbot):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2})
+    _select(tab, (0,), (1,))
+    menu = _open_alt_t(tab)
+
+    assert not any(action.isCheckable() and action.isChecked() for action in menu.actions())
+    _close_menus(tab)
+
+
+def test_fallback_uses_a_check_mark_when_the_style_draws_no_indicator(qtbot, monkeypatch):
+    monkeypatch.setattr(subtype_controller, "_supports_exclusive_indicator", lambda _style: False)
+
+    tab = _make_tab(qtbot, {"a": 3.0})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    rounded = _action(menu, f"{subtype_controller._CHECK_MARK} Round")
+    assert not rounded.isCheckable()
+    assert rounded.actionGroup() is None
+    assert not any(action.isCheckable() for action in menu.actions())
+    assert "Negate" in _labels(menu)
+    _close_menus(tab)
+
+
+def test_radio_branch_keeps_bare_labels_when_indicator_is_supported(qtbot, monkeypatch):
+    monkeypatch.setattr(subtype_controller, "_supports_exclusive_indicator", lambda _style: True)
+
+    tab = _make_tab(qtbot, {"a": 0})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    zero = _action(menu, "Zero")
+    assert zero.isCheckable()
+    assert zero.isChecked()
+    assert zero.actionGroup() is not None
     _close_menus(tab)
 
 

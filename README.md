@@ -329,9 +329,13 @@ Targets are derived from the row's family, never stored:
 | Bytes | `bytes`, `zlib`, `gzip`, `base64`, `urlsafe`, and `Raw re-encode` for undecodable values |
 | Array / object | `Clear`, `Null` |
 
-The current target is checked; `Negate` and `Inverse` are actions and
-never checked. A multi-selection offers only targets shared by every
-selected row. Leaves from different families still share `Null`.
+State targets form one exclusive set: at most one is current, drawn with a
+radio indicator by styles that support it, and with a leading `✔` on the
+bare label where they do not. `Negate`, `Inverse`, `Round negative`,
+`Clear` and `Raw re-encode` are actions: they stay plain, never checked and
+never carry a state marker. A multi-selection offers only targets shared by
+every selected row, and disagreement marks no state target. Leaves from
+different families still share `Null`.
 Containers offer `Clear` for any mix of arrays and objects but never
 `Null` unless a single container is selected; `Clear` is disabled when
 every selected container is empty. Clearing or nulling a container with

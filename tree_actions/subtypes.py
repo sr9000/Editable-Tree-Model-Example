@@ -165,6 +165,7 @@ _ROUND_NEGATIVE = _target(
     TargetOperation.ROUND_NEGATIVE,
     "value",
     30,
+    checkable=False,
 )
 _ZERO_PERCENT = _target("percent.zero", "Zero", TargetOperation.SET, "value", 10, value=mpq(0))
 _INVERSE = _target(

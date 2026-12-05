@@ -160,6 +160,10 @@ def test_actions_are_not_checkable_but_state_targets_are():
     assert _option(options, "Zero").checkable is True
     assert _option(options, "Zero").checked is False
 
+    float_options = build_targets([_item(3.7)])
+    assert _option(float_options, "Round negative").checkable is False
+    assert _option(float_options, "Round negative").checked is False
+
 
 def test_zero_and_round_states_are_checked():
     zero = _option(build_targets([_item(0)]), "Zero")
@@ -167,7 +171,8 @@ def test_zero_and_round_states_are_checked():
     rounded = _option(build_targets([_item(3.0)]), "Round")
     assert rounded.checked is True
     negative = _option(build_targets([_item(-3.0)]), "Round negative")
-    assert negative.checked is True
+    assert negative.checkable is False
+    assert negative.checked is False
 
 
 def test_family_resolution():

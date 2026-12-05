@@ -2,17 +2,69 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Iterable, Sequence
 
-from PySide6.QtCore import QObject, Qt
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QAbstractItemView, QMenu, QMessageBox
+from PySide6.QtCore import QObject, QRect, Qt
+from PySide6.QtGui import QActionGroup, QFont, QPainter, QPixmap
+from PySide6.QtWidgets import QAbstractItemView, QMenu, QMessageBox, QStyle, QStyleOptionMenuItem
 
 from core.safe_mpq import safe_mpq_from_any
 from documents.states.editing.context import EditingContext
 from tree.types import JsonType
 from tree_actions.selection import selected_source_rows
 from tree_actions.subtypes import SubtypeTarget, TargetOperation, TargetOption, build_targets, new_value_for
+
+_CHECK_MARK = "\u2714"
+
+
+def _probe_menu(style) -> QMenu | None:
+    menu = QMenu()
+    group = QActionGroup(menu)
+    group.setExclusive(True)
+    for _ in range(2):
+        action = menu.addAction("probe")
+        action.setCheckable(True)
+        group.addAction(action)
+    menu.ensurePolished()
+    return menu
+
+
+def _draw_probe(menu: QMenu, style, *, checked: bool) -> QPixmap | None:
+    option = QStyleOptionMenuItem()
+    option.initFrom(menu)
+    option.font = menu.font()
+    option.menuItemType = QStyleOptionMenuItem.MenuItemType.Normal
+    option.checkType = QStyleOptionMenuItem.CheckType.Exclusive
+    option.checked = checked
+    option.text = "probe"
+    option.rect = QRect(0, 0, 120, 24)
+    pixmap = QPixmap(option.rect.size())
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    try:
+        style.drawControl(QStyle.ControlElement.CE_MenuItem, option, painter, menu)
+    finally:
+        painter.end()
+    return pixmap
+
+
+@lru_cache(maxsize=None)
+def _supports_exclusive_indicator(style) -> bool:
+    """True when *style* paints an indicator for an exclusive checked action.
+
+    The probe compares the pixels of a checked and an unchecked exclusive menu
+    item. A style that draws no indicator produces identical images, and the
+    menu labels then carry a ``✔`` marker instead.
+    """
+    menu = _probe_menu(style)
+    if menu is None:
+        return False
+    checked = _draw_probe(menu, style, checked=True)
+    unchecked = _draw_probe(menu, style, checked=False)
+    if checked is None or unchecked is None:
+        return False
+    return checked.toImage() != unchecked.toImage()
 
 
 def _values_equal(left, right) -> bool:
@@ -47,16 +99,25 @@ class SubtypeController(QObject):
         options = tuple(options) if options is not None else self.options_for_rows(rows)
         if not options:
             return False
+        style = menu.style()
+        radio = _supports_exclusive_indicator(style)
+        group = QActionGroup(menu)
+        group.setExclusive(True)
         previous_group: str | None = None
         for option in options:
             target = option.target
             if previous_group is not None and target.group != previous_group:
                 menu.addSeparator()
-            action = menu.addAction(option.label)
+            label = (
+                f"{_CHECK_MARK} {option.label}" if option.checkable and not radio and option.checked else option.label
+            )
+            action = menu.addAction(label)
             action.setEnabled(option.enabled)
             if option.checkable:
-                action.setCheckable(True)
-                action.setChecked(option.checked)
+                if radio:
+                    action.setCheckable(True)
+                    action.setChecked(option.checked)
+                    group.addAction(action)
             if target.bold:
                 font = QFont(menu.font())
                 font.setBold(True)

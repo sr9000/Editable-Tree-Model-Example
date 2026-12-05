@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from gmpy2 import mpq
 from PySide6.QtCore import QModelIndex, QRect, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPalette
@@ -70,6 +71,21 @@ def _painted_colors(image: QImage) -> dict[str, int]:
             name = _color_name(image.pixelColor(x, y))
             counts[name] = counts.get(name, 0) + 1
     return counts
+
+
+def _ink_bounds(image: QImage) -> tuple[int, int, int, int] | None:
+    """Return the bounding box of pixels that differ from the background."""
+    background = image.pixelColor(0, 0)
+    xs: list[int] = []
+    ys: list[int] = []
+    for y in range(image.height()):
+        for x in range(image.width()):
+            if image.pixelColor(x, y) != background:
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
 
 
 # ---------------------------------------------------------------------------
@@ -187,3 +203,58 @@ def test_elided_span_paint_does_not_crash_or_paint_an_unseen_span(qapp):
 
     muted = _color_name(LIGHT_DEFAULT.types[JsonType.NULL].fg)
     assert colors.get(muted, 0) == 0
+
+
+# ---------------------------------------------------------------------------
+# Spanned text uses the native text geometry
+# ---------------------------------------------------------------------------
+
+
+def test_round_float_span_uses_the_plain_text_geometry(qapp):
+    _span_model, spanned = _prepared(JsonType.FLOAT, mpq(3))
+    _plain_model, plain = _prepared(JsonType.FLOAT, mpq("3.5"))
+
+    assert _ink_bounds(_render(spanned)) == _ink_bounds(_render(plain))
+
+
+def test_datetime_offset_span_uses_the_plain_text_geometry(qapp):
+    _span_model, spanned = _prepared(JsonType.DATETIMEZONE, "2024-06-01T12:34:56+00:00")
+    _plain_model, plain = _prepared(JsonType.DATETIMEZONE, "2024-06-01T12:34:56+05:30")
+
+    assert _ink_bounds(_render(spanned)) == _ink_bounds(_render(plain))
+
+
+def test_selection_does_not_shift_spanned_text(qapp):
+    _model, index = _prepared(JsonType.FLOAT, mpq(3))
+    unselected = _ink_bounds(_render(index))
+    selected = _ink_bounds(_render(index, selected=True))
+
+    assert selected == unselected
+
+
+@pytest.mark.parametrize(
+    "direction,alignment",
+    [
+        (Qt.LayoutDirection.LeftToRight, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+        (Qt.LayoutDirection.RightToLeft, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+    ],
+)
+def test_rtl_spanned_text_matches_plain_geometry(qapp, direction, alignment):
+    _span_model, spanned = _prepared(JsonType.FLOAT, mpq(3))
+    _plain_model, plain = _prepared(JsonType.FLOAT, mpq("3.5"))
+
+    assert _ink_bounds(_render(spanned, direction=direction, alignment=alignment)) == _ink_bounds(
+        _render(plain, direction=direction, alignment=alignment)
+    )
+
+
+def test_elided_span_keeps_the_plain_left_inset(qapp):
+    _span_model, spanned = _prepared(JsonType.FLOAT, mpq(1234))
+    _plain_model, plain = _prepared(JsonType.FLOAT, mpq("1234.5"))
+
+    span_bounds = _ink_bounds(_render(spanned, width=40, point_size=18))
+    plain_bounds = _ink_bounds(_render(plain, width=40, point_size=18))
+    assert span_bounds is not None
+    assert plain_bounds is not None
+    assert span_bounds[0] == plain_bounds[0]
+    assert span_bounds[1] == plain_bounds[1]
