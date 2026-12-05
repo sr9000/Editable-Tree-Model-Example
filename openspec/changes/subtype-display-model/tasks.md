@@ -22,10 +22,10 @@
 
 ## 3. Menu indicators and span geometry
 
-- [ ] 3.1 Put every checkable state target in one exclusive `QActionGroup` in `documents/states/editing/subtype_controller.py`, leaving `Negate`, `Inverse` and `Round negative` plain; verify at most one state is selected, disagreement selects none, and actions are not checkable
-- [ ] 3.2 Add a cached exclusive-indicator probe and the `✔` bare-label fallback when a style draws no indicator; verify tests cover both the radio branch and the forced fallback branch
-- [ ] 3.3 Align `delegates/value.py::_paint_spanned_value` to the style's text rectangle and baseline; verify image-based ink bounds match plain vs spanned cells for round floats and the `+00:00` datetime span, including selection, elision and RTL
-- [ ] 3.4 Update the README `Alt+T` and context-menu sections to describe radio state targets and plain actions; verify the documented behavior matches the menu builder
+- [x] 3.1 Put every checkable state target in one exclusive `QActionGroup` in `documents/states/editing/subtype_controller.py`, leaving `Negate`, `Inverse` and `Round negative` plain; verify at most one state is selected, disagreement selects none, and actions are not checkable
+- [x] 3.2 Add a cached exclusive-indicator probe and the `✔` bare-label fallback when a style draws no indicator; verify tests cover both the radio branch and the forced fallback branch
+- [x] 3.3 Align `delegates/value.py::_paint_spanned_value` to the style's text rectangle and baseline; verify image-based ink bounds match plain vs spanned cells for round floats and the `+00:00` datetime span, including selection, elision and RTL
+- [x] 3.4 Update the README `Alt+T` and context-menu sections to describe radio state targets and plain actions; verify the documented behavior matches the menu builder
 
 ## 4. Integration
 
