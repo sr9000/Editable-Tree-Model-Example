@@ -13,12 +13,12 @@
 
 ## 2. Numeric type changes and decimal-only editing
 
-- [ ] 2.1 Implement numeric type conversion in `tree/item_coercion.py` using `old_type`: integer→percent divides by 100, percent→integer multiplies by 100 and truncates toward zero, float↔percent keeps the value, preserving sign and out-of-range values; verify `3 ↔ 3%`, `1.2 ↔ 120%`, `-3 ↔ -3%`, `150 ↔ 150%`, `33.33% → 33`, one-step undo, and that `would_drop_fraction_on_type_change` warns for `33.33% → integer` but not for `3% → integer`
-- [ ] 2.2 Reject rational `a/b` input in the FLOAT and PERCENT editors with an editor-level `allow_fraction` flag rather than changing `safe_mpq_from_text`; verify `1/3` and `100/3` do not commit, decimals and scientific notation do, and affix/YAML parsing still accepts fractions
-- [ ] 2.3 Round a string rational through Python float precision when its type changes to FLOAT or PERCENT: normalise only when the reduced denominator has a factor other than 2 or 5, keep terminating rationals exact, and guard non-finite floats; verify string `1/3 → 0.3333333333333333`, `1/8 → 0.125`, and no denominator outside 2/5 factors remains in memory
-- [ ] 2.4 Make the percent editor range include the current value so a converted `120%` opens as `120` and commits unchanged, while ordinary input still uses `0..100`; verify `-120%` and `120%` round-trip through open/edit/commit
-- [ ] 2.5 Make the FLOAT and PERCENT editors show the full stored value, never the preview's rounding: `0.123456789` opens as `12.3456789%` while the preview is `12.35%`, and a long finite float opens with every digit; verify open/edit/commit preserves the stored value
-- [ ] 2.6 Document decimal-only percent/float editing, editor fidelity, string-rational rounding and the integer/float/percent conversion rules in the README; verify every documented example against the rendered values
+- [x] 2.1 Implement numeric type conversion in `tree/item_coercion.py` using `old_type`: integer→percent divides by 100, percent→integer multiplies by 100 and truncates toward zero, float↔percent keeps the value, preserving sign and out-of-range values; verify `3 ↔ 3%`, `1.2 ↔ 120%`, `-3 ↔ -3%`, `150 ↔ 150%`, `33.33% → 33`, one-step undo, and that `would_drop_fraction_on_type_change` warns for `33.33% → integer` but not for `3% → integer`
+- [x] 2.2 Reject rational `a/b` input in the FLOAT and PERCENT editors with an editor-level `allow_fraction` flag rather than changing `safe_mpq_from_text`; verify `1/3` and `100/3` do not commit, decimals and scientific notation do, and affix/YAML parsing still accepts fractions
+- [x] 2.3 Round a string rational through Python float precision when its type changes to FLOAT or PERCENT: normalise only when the reduced denominator has a factor other than 2 or 5, keep terminating rationals exact, and guard non-finite floats; verify string `1/3 → 0.3333333333333333`, `1/8 → 0.125`, and no denominator outside 2/5 factors remains in memory
+- [x] 2.4 Make the percent editor range include the current value so a converted `120%` opens as `120` and commits unchanged, while ordinary input still uses `0..100`; verify `-120%` and `120%` round-trip through open/edit/commit
+- [x] 2.5 Make the FLOAT and PERCENT editors show the full stored value, never the preview's rounding: `0.123456789` opens as `12.3456789%` while the preview is `12.35%`, and a long finite float opens with every digit; verify open/edit/commit preserves the stored value
+- [x] 2.6 Document decimal-only percent/float editing, editor fidelity, string-rational rounding and the integer/float/percent conversion rules in the README; verify every documented example against the rendered values
 
 ## 3. Menu indicators and span geometry
 
