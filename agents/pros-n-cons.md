@@ -58,13 +58,25 @@ editors isolation, and tree isolation) → tests._
   encoding (`base64`/`urlsafe`) are derived facets, never enum members or
   persisted state.
 - **Derived value subtypes, not stored types** — `tree/subtypes.py` classifies
-  zero/rounded/midnight/empty/close-fraction/bytes shapes from the value alone;
-  a single `tree/formatting/value_view.py` formatter feeds both the model
-  `DisplayRole` and the delegate, and returns muted character spans so quiet
-  defaults fade without a subtype column.
+  zero/negative/rounded/midnight/noon/empty/close-fraction/exact-fraction/bytes
+  shapes from the value alone; `type_label` supplies the Type-column text and is
+  presentation-only. A single `tree/formatting/value_view.py` formatter feeds both
+  the model `DisplayRole` and the delegate, returns muted character spans, and
+  renders empty text as `""` instead of a placeholder.
 - **Exact numeric arithmetic** — `gmpy2.mpq` end-to-end via `QBigIntSpinBox` /
   `QMpqSpinBox`; no float precision loss in storage or display; round-trips
-  across all four formats via `mpq2py`.
+  across all four formats via `mpq2py`. Numeric type changes convert rather than
+  reset: integer↔percent scales by 100, float↔percent keeps the value, and
+  string rationals round through Python float only when non-terminating.
+- **Honest previews, exact editors** — float previews keep every stored digit and
+  percent previews round to two decimals only at or above `1%`; FLOAT/PERCENT
+  editors reject `a/b`, show the full stored value, and the percent editor expands
+  its range so a converted out-of-range value stays editable.
+- **Radio state menu + native span geometry** — checkable subtype targets share
+  one exclusive `QActionGroup` with a cached radio-indicator probe and a
+  `✔`-label fallback; action targets stay plain. Spanned values reuse the style's
+  text margin, aligned rect and line ascent, so plain and spanned cells share ink
+  bounds under selection, elision and RTL.
 - **UTC datetime** — `DATETIMEUTC` with `Z` suffix and a full conversion lattice,
   including a real tz-shift on `DATETIMEZONE → DATETIMEUTC`. Nanosecond stepping
   (1–9 fraction digits) preserves the user's original format.
@@ -248,6 +260,22 @@ Windows and macOS builds, and it works.
   (unreachable via `flags()`, but `return None` would degrade more gracefully).
 - `state.view_state` persists expansion/current as positional `(int,…)` paths; a
   structural mutation before save→reload can land on a different node.
+
+### Deliberate numeric/presentation trade-offs (not bugs)
+
+- **Integer↔percent conversion is asymmetric** — integer→percent divides by
+  100 (counts → ratio) while float→percent keeps the value (ratio → ratio).
+  `150 ↔ 150%` and `3 ↔ 3%` both round-trip, but the rule is documented and
+  pinned in tests rather than inferred.
+- **Repeating fractions are interpretations, never assignments** — only
+  terminating catalog fractions can be exact; `1/3` always reads `~⅓` because
+  JSON, YAML and the decimal-only editors store finite decimals.
+- **Preview and editor deliberately diverge** — the percent preview rounds to
+  two decimals at or above `1%` (`12.35%`), while the editor shows the full
+  stored value (`12.3456789%`). This is the intended scanning-vs-entry split.
+- **Editor range is value-derived** — ordinary percent entry is `0..100`, but a
+  converted `120%` expands the maximum to `120` so it opens and commits
+  unchanged. Out-of-range percent storage is legal; `0..100%` is input policy.
 
 ### Feature follow-ups (deferred, not blocking)
 

@@ -114,10 +114,11 @@ instead of re-deriving it._
   — `.github/workflows/no-reflection.yml`
 - [ ] [tests] `tests/test_value_delegate.py` — full delegate matrix: editor
   widget class per `JsonType`; `setEditorData` / `setModelData` round-trip for
-  INTEGER, mpq FLOAT/PERCENT, BOOLEAN, DATE/TIME/DATETIME/DATETIMEZONE,
-  STRING/UNICODE; dialog delegates (MULTILINE/TEXT/BYTES) commit via
-  `QPersistentModelIndex` + `JsonTab.commit_set_data`, including each derived
-  bytes content/encoding facet.
+  INTEGER, BOOLEAN, DATE/TIME/DATETIME/DATETIMEZONE, STRING/UNICODE; dialog
+  delegates (MULTILINE/TEXT/BYTES) commit via `QPersistentModelIndex` +
+  `JsonTab.commit_set_data`, including each derived bytes content/encoding facet.
+  FLOAT/PERCENT numeric editing and conversion are covered by
+  `tests/test_numeric_type_conversion.py`.
 - [ ] [tests] `tests/test_io_roundtrip.py` — parametrized load → mutate → save →
   reload property tests against `data.json` / `data.yaml` (+ JSONL /
   YAML-multi), asserting mpq and tz-aware datetimes survive every format.

@@ -29,10 +29,10 @@
 
 ## 4. Integration
 
-- [ ] 4.1 Run the targeted suites for subtypes, formatting, model roles, type delegate, coercion, numeric editors, subtype menus and value painting on Python 3.14 with `QT_QPA_PLATFORM=offscreen`; verify they pass
-- [ ] 4.2 Run `timeout 1200 make gate`; verify lint, reflection checks, isolation checks and the full suite pass
-- [ ] 4.3 Smoke the demo document for `""`, negative/time/percent/bytes Type-column labels, the non-muted `+05:30` value, percent preview precision versus full editor digits, long finite floats, the radio menu, partial-span alignment, integer/float/percent conversions, rejected `1/3` input, converted `120%` editing, `Alt+T`, the context submenu, multi-select and undo
-- [ ] 4.4 Update `agents/repo-map.md`, `agents/pros-n-cons.md` and `agents/todo-n-fixme.md` for the subtype label, numeric conversion and menu-indicator model; verify no stale `<empty>`, checkbox-menu or percent-stub references remain in live docs
+- [x] 4.1 Run the targeted suites for subtypes, formatting, model roles, type delegate, coercion, numeric editors, subtype menus and value painting on Python 3.14 with `QT_QPA_PLATFORM=offscreen`; verify they pass
+- [x] 4.2 Run `timeout 1200 make gate`; verify lint, reflection checks, isolation checks and the full suite pass
+- [x] 4.3 Smoke the demo document for `""`, negative/time/percent/bytes Type-column labels, the non-muted `+05:30` value, percent preview precision versus full editor digits, long finite floats, the radio menu, partial-span alignment, integer/float/percent conversions, rejected `1/3` input, converted `120%` editing, `Alt+T`, the context submenu, multi-select and undo
+- [x] 4.4 Update `agents/repo-map.md`, `agents/pros-n-cons.md` and `agents/todo-n-fixme.md` for the subtype label, numeric conversion and menu-indicator model; verify no stale `<empty>`, checkbox-menu or percent-stub references remain in live docs
 
 ## Workflow follow-up
 

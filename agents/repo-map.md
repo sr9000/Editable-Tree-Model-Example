@@ -48,20 +48,46 @@ Model".
   decoded-payload size gate from `QSettings` (`edit_limits/binary_min_bytes`, default `100`). There is one `bytes` type;
   its content (`bytes`, `zlib`, `gzip`) and encoding (`base64`, `urlsafe`) are derived facets in
   `tree/codecs/bytes_codec.py`, never stored in the document or the type enum.
-- **Derived value subtypes**: A value's shape (zero, round float, midnight, close
-  fraction, empty container, bytes facets) is classified on demand by
+- **Derived value subtypes**: A value's shape (zero, negative integer/float/round,
+  midnight/noon time, round float, midnight datetime, exact/close percent fraction,
+  empty container, empty text, bytes facets) is classified on demand by
   `tree/subtypes.py::classify_subtype` from `(type, value, child_count)`. Subtypes are
   **never stored** in the document; load, edit, undo and type changes recompute them.
+  `type_label(subtype, json_type, value, child_count)` maps a subtype to the Type-column
+  text, falling back to the family label when it returns `None`; the label is presentation
+  only, and `EditRole` still returns the stored `JsonType`.
   `tree/formatting/value_view.py::format_value` is the single formatter returning
   `FormattedValue(text, spans)`; both `tree/model_roles.py` (`DisplayRole`) and the value
-  delegate consume it, so model text and painted text cannot drift.
+  delegate consume it, so model text and painted text cannot drift. Empty text renders
+  as `""`; percent previews round only at or above `1%`, while float previews keep every
+  stored digit.
+- **Numeric type conversion**: `tree/item_coercion.py::coerce_value_for_type` uses
+  `old_type` so integer↔percent scales by 100 (truncating toward zero), float↔percent
+  keeps the value, and sign/out-of-range values survive. String rationals are rounded
+  through Python float precision when their reduced denominator has a factor other
+  than 2 or 5; terminating rationals stay exact.
+  `documents/controllers/number_types.py::would_drop_fraction_on_type_change` scales a
+  percent source by 100 before testing the denominator.
+- **Decimal-only numeric editors**: `QMpqSpinBox`/`MpqValidator` take an editor-level
+  `allow_fraction` flag (false for FLOAT and PERCENT) so `a/b` is rejected there without
+  changing `safe_mpq_from_text` for YAML/affix parsing. The percent editor derives its
+  range from the current value so a converted `120%` opens unclamped; editors show the
+  full stored value while the preview may round.
 - **Target catalog + controller**: `tree_actions/subtypes.py` is the data-only target
   catalog (`SubtypeTarget`, `TargetOption`, `build_targets`, `family_for`,
   `new_value_for`). Execution lives in
   `documents/states/editing/subtype_controller.py`, which builds the `Alt+T` menu and the
   context `Subtype` submenu, enforces root/read-only/open-editor guards, and runs
-  multi-row actions as one `QUndoStack` macro. New mutation kinds (e.g. Clear) must be
-  added to `DiffApplier` as well as the command.
+  multi-row actions as one `QUndoStack` macro. Checkable state targets share one
+  exclusive `QActionGroup` (radio indicator); a cached style probe falls back to a
+  `✔`-prefixed bare label when the style draws no indicator. `Negate`, `Inverse`,
+  `Round negative`, `Clear` and `Raw re-encode` stay plain. New mutation kinds (e.g.
+  Clear) must be added to `DiffApplier` as well as the command.
+- **Span painting**: `delegates/value.py::_paint_spanned_value` lays out elided text with
+  `QTextLayout`, then positions it with `QStyle.alignedRect`, `QFontMetricsF` and
+  `QTextLine.ascent()`. It applies the same `PM_FocusFrameHMargin` inset and baseline as
+  the native item-view text path, so spanned and plain values occupy identical ink bounds
+  under LTR/RTL, selection and elision.
 - **Surgical Model Updates**: The `DiffApplier` (`undo/diff.py`) is used during Undo/Redo to emit minimal Qt signals.
   This preserves UI state like selection and expansion that would be lost on a full model reset.
   **Important**: `DiffApplier.apply()` bypasses `JsonTreeItem.set_data()` — special type handling (e.g., `RAW_FLOAT`
