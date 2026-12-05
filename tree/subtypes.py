@@ -6,8 +6,9 @@ Nothing here is persisted, and nothing here imports presentation code.
 
 from __future__ import annotations
 
+from calendar import monthrange
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -20,6 +21,24 @@ from core.datetime_parsing.regex import parse_datetime_text
 from core.safe_mpq import safe_mpq_from_any
 from tree.codecs.bytes_codec import detect_binary_facets
 from tree.types import EMPTY_FAMILY, TEXT_FAMILY, TEXT_MULTI_FAMILY, BinaryEncoding, JsonType
+
+# Fixed English month names shared by the Type column and the subtype menu.
+# ``calendar.month_name`` is deliberately avoided because it follows the
+# process locale, which would make labels environment-dependent.
+MONTH_NAMES: tuple[str, ...] = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 class ValueSubtype(StrEnum):
@@ -38,6 +57,9 @@ class ValueSubtype(StrEnum):
     ROUND_FLOAT = "round_float"
     TIME_MIDNIGHT = "time_midnight"
     TIME_NOON = "time_noon"
+    DATE_FIRST = "date_first"
+    DATE_LAST = "date_last"
+    DATE_LEAP_DAY = "date_leap_day"
     PERCENT = "percent"
     PERCENT_EXACT = "percent_exact"
     PERCENT_CLOSE = "percent_close"
@@ -253,6 +275,33 @@ def _time_subtype(value: Any) -> ValueSubtype:
     return ValueSubtype.OTHER
 
 
+def _date_value(value: Any) -> date | None:
+    """Parse a DATE value without accepting a datetime for a date."""
+    if isinstance(value, datetime):
+        return None
+    if isinstance(value, date):
+        return value
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _date_subtype(value: Any) -> ValueSubtype:
+    parsed = _date_value(value)
+    if parsed is None:
+        return ValueSubtype.OTHER
+    if parsed.month == 2 and parsed.day == 29:
+        return ValueSubtype.DATE_LEAP_DAY
+    if parsed.day == 1:
+        return ValueSubtype.DATE_FIRST
+    if parsed.day == monthrange(parsed.year, parsed.month)[1]:
+        return ValueSubtype.DATE_LAST
+    return ValueSubtype.OTHER
+
+
 def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 0) -> ValueSubtype:
     """Classify the current value into one derived subtype."""
     if json_type is None:
@@ -303,6 +352,9 @@ def classify_subtype(json_type: JsonType | None, value: Any, child_count: int = 
         if match is not None:
             return ValueSubtype.PERCENT_EXACT if match.exact else ValueSubtype.PERCENT_CLOSE
         return ValueSubtype.PERCENT
+
+    if json_type is JsonType.DATE:
+        return _date_subtype(value)
 
     if json_type is JsonType.TIME:
         return _time_subtype(value)
@@ -356,6 +408,14 @@ def type_label(
         return "midnight time"
     if subtype is ValueSubtype.TIME_NOON:
         return "noontime"
+    if subtype is ValueSubtype.DATE_LEAP_DAY:
+        return "leap day date"
+    if subtype in (ValueSubtype.DATE_FIRST, ValueSubtype.DATE_LAST):
+        parsed = _date_value(value)
+        if parsed is None:
+            return None
+        month = MONTH_NAMES[parsed.month - 1]
+        return f"1st {month} date" if subtype is ValueSubtype.DATE_FIRST else f"{month} last date"
     if subtype in (ValueSubtype.PERCENT_EXACT, ValueSubtype.PERCENT_CLOSE):
         match = match_percent_fraction(value)
         if match is None:
@@ -389,6 +449,7 @@ __all__ = [
     "FEATURED_FRACTIONS",
     "FractionMatch",
     "FractionSpec",
+    "MONTH_NAMES",
     "MUTED_SUBTYPES",
     "PERCENT_FRACTIONS",
     "ValueSubtype",

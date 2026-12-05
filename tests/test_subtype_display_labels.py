@@ -8,7 +8,7 @@ from PySide6.QtCore import QModelIndex, Qt
 
 from tree.codecs.bytes_codec import encode_bytes
 from tree.model import JsonTreeModel
-from tree.subtypes import ValueSubtype, type_label
+from tree.subtypes import ValueSubtype, classify_subtype, type_label
 from tree.types import BinaryContent, BinaryEncoding, JsonType
 
 _BYTES_RAW = bytes([0xFB, 0xFF]) * 60
@@ -38,6 +38,13 @@ def _type_text(model: JsonTreeModel, row: int = 0) -> str:
         (ValueSubtype.PERCENT_EXACT, JsonType.PERCENT, mpq(1, 2), "percent \u00bd"),
         (ValueSubtype.PERCENT_CLOSE, JsonType.PERCENT, mpq("33/100"), "percent ~\u2153"),
         (ValueSubtype.PERCENT, JsonType.PERCENT, mpq("42/100"), None),
+        (ValueSubtype.DATE_FIRST, JsonType.DATE, "2024-06-01", "1st June date"),
+        (ValueSubtype.DATE_LAST, JsonType.DATE, "2024-06-30", "June last date"),
+        (ValueSubtype.DATE_LEAP_DAY, JsonType.DATE, "2024-02-29", "leap day date"),
+        (ValueSubtype.DATE_LAST, JsonType.DATE, "2023-02-28", "February last date"),
+        (ValueSubtype.DATE_FIRST, JsonType.DATE, "2024-01-01", "1st January date"),
+        (ValueSubtype.DATE_LAST, JsonType.DATE, "2024-12-31", "December last date"),
+        (ValueSubtype.OTHER, JsonType.DATE, "2024-06-18", None),
         (ValueSubtype.DT_NAIVE_MIDNIGHT, JsonType.DATETIME, "2024-06-01 00:00:00", "midnight date"),
         (ValueSubtype.DT_TIMEZONE, JsonType.DATETIMEZONE, "2024-06-01T12:34:56+05:30", "dt+timezone"),
         (ValueSubtype.DT_UTC_TIMEZONE, JsonType.DATETIMEZONE, "x", "dt+utc_timezone"),
@@ -52,6 +59,29 @@ def _type_text(model: JsonTreeModel, row: int = 0) -> str:
 )
 def test_type_label_map(subtype, json_type, value, expected):
     assert type_label(subtype, json_type, value) == expected
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("2024-06-01", ValueSubtype.DATE_FIRST),
+        ("2024-06-30", ValueSubtype.DATE_LAST),
+        ("2024-02-29", ValueSubtype.DATE_LEAP_DAY),
+        ("2023-02-28", ValueSubtype.DATE_LAST),
+        ("2024-06-18", ValueSubtype.OTHER),
+        ("2024-01-01", ValueSubtype.DATE_FIRST),
+        ("2024-12-31", ValueSubtype.DATE_LAST),
+        ("2024-06-31", ValueSubtype.OTHER),
+        ("not-a-date", ValueSubtype.OTHER),
+    ],
+)
+def test_date_classification(value, expected):
+    assert classify_subtype(JsonType.DATE, value) is expected
+
+
+def test_leap_day_classification_beats_last_day_and_is_not_muted():
+    assert classify_subtype(JsonType.DATE, "2024-02-29") is ValueSubtype.DATE_LEAP_DAY
+    assert classify_subtype(JsonType.STRING, "2024-06-01") is ValueSubtype.OTHER
 
 
 @pytest.mark.parametrize(
@@ -87,6 +117,13 @@ def test_bytes_type_labels_follow_both_facets(content, encoding, expected):
         ("00:00", "midnight time"),
         ("12:00", "noontime"),
         ("2024-06-01 00:00:00", "midnight date"),
+        ("2024-06-01", "1st June date"),
+        ("2024-06-30", "June last date"),
+        ("2024-02-29", "leap day date"),
+        ("2023-02-28", "February last date"),
+        ("2024-06-18", "date"),
+        ("2024-01-01", "1st January date"),
+        ("2024-12-31", "December last date"),
         ("2024-06-01T12:34:56+05:30", "dt+timezone"),
         ("2024-06-01T12:34:56+00:00", "dt+utc_timezone"),
         ("2024-06-01T12:34:56Z", "datetime utc"),
@@ -150,6 +187,15 @@ def test_type_editing_still_uses_the_stored_json_type(qtbot):
     assert model.setData(type_index, JsonType.INTEGER, Qt.ItemDataRole.EditRole)
     assert model.data(type_index, Qt.ItemDataRole.EditRole) is JsonType.INTEGER
     assert _type_text(model) == "integer"
+
+
+def test_date_type_cell_label_keeps_the_stored_date_type(qtbot):
+    model = JsonTreeModel({"v": "2024-06-01"})
+    type_index = model.index(0, 1, QModelIndex())
+
+    assert _type_text(model) == "1st June date"
+    assert model.data(type_index, Qt.ItemDataRole.EditRole) is JsonType.DATE
+    assert model.get_item(model.index(0, 0, QModelIndex())).json_type is JsonType.DATE
 
 
 def test_subtype_label_is_never_serialized(qtbot):

@@ -13,7 +13,14 @@ from core.safe_mpq import safe_mpq_from_any
 from documents.states.editing.context import EditingContext
 from tree.types import JsonType
 from tree_actions.selection import selected_source_rows
-from tree_actions.subtypes import SubtypeTarget, TargetOperation, TargetOption, build_targets, new_value_for
+from tree_actions.subtypes import (
+    SubmenuTarget,
+    SubtypeTarget,
+    TargetOperation,
+    TargetOption,
+    build_targets,
+    new_value_for,
+)
 
 _CHECK_MARK = "\u2714"
 
@@ -90,12 +97,17 @@ class SubtypeController(QObject):
     # ------------------------------------------------------------------
     # Menu construction
     # ------------------------------------------------------------------
-    def options_for_rows(self, rows: Sequence) -> tuple[TargetOption, ...]:
+    def options_for_rows(self, rows: Sequence) -> tuple[TargetOption | SubmenuTarget, ...]:
         model = self._context.tab.model
         items = [model.get_item(row) for row in rows if row.isValid() and model.get_item(row).parent_item is not None]
         return build_targets(items)
 
-    def populate_menu(self, menu: QMenu, rows: Sequence, options: Iterable[TargetOption] | None = None) -> bool:
+    def populate_menu(
+        self,
+        menu: QMenu,
+        rows: Sequence,
+        options: Iterable[TargetOption | SubmenuTarget] | None = None,
+    ) -> bool:
         options = tuple(options) if options is not None else self.options_for_rows(rows)
         if not options:
             return False
@@ -103,15 +115,26 @@ class SubtypeController(QObject):
         radio = _supports_exclusive_indicator(style)
         group = QActionGroup(menu)
         group.setExclusive(True)
+        submenus: dict[str, QMenu] = {}
         previous_group: str | None = None
         for option in options:
+            if isinstance(option, SubmenuTarget):
+                if previous_group is not None and option.group != previous_group:
+                    menu.addSeparator()
+                submenus[option.id] = menu.addMenu(option.label)
+                previous_group = option.group
+                continue
             target = option.target
-            if previous_group is not None and target.group != previous_group:
-                menu.addSeparator()
+            action_menu = submenus.get(target.parent_id) if target.parent_id else None
+            if action_menu is None:
+                if previous_group is not None and target.group != previous_group:
+                    menu.addSeparator()
+                action_menu = menu
+                previous_group = target.group
             label = (
                 f"{_CHECK_MARK} {option.label}" if option.checkable and not radio and option.checked else option.label
             )
-            action = menu.addAction(label)
+            action = action_menu.addAction(label)
             action.setEnabled(option.enabled)
             if option.checkable:
                 if radio:
@@ -125,7 +148,6 @@ class SubtypeController(QObject):
             action.triggered.connect(
                 lambda _checked=False, selected=target, selected_rows=tuple(rows): self.apply(selected, selected_rows)
             )
-            previous_group = target.group
         return True
 
     def build_menu(self, rows: Sequence, parent=None) -> QMenu | None:

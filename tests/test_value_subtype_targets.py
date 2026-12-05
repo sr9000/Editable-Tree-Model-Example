@@ -11,8 +11,25 @@ from documents.tab import JsonTab
 from tree.codecs.bytes_codec import decode_bytes, encode_bytes
 from tree.formatting.value_view import format_value
 from tree.item import JsonTreeItem
+from tree.subtypes import classify_subtype, type_label
 from tree.types import BinaryContent, BinaryEncoding, JsonType
-from tree_actions.subtypes import build_targets, family_for, new_value_for
+from tree_actions.subtypes import SubmenuTarget, TargetOption, build_targets, family_for, new_value_for
+
+_MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+_LEAP_MONTHS = ["February  leap day" if name == "February" else name for name in _MONTHS]
 
 
 def _item(value, *, json_type: JsonType | None = None) -> JsonTreeItem:
@@ -28,11 +45,28 @@ def _labels(options) -> list[str]:
     return [option.label for option in options]
 
 
-def _option(options, label: str):
-    for option in options:
-        if option.label == label:
-            return option
-    raise AssertionError(f"missing target {label!r} in {_labels(options)}")
+def _option(options, label: str, *, parent: str | None = None) -> TargetOption:
+    matches = []
+    for entry in options:
+        if not isinstance(entry, TargetOption):
+            continue
+        if entry.label != label and entry.target.label != label:
+            continue
+        if parent is not None and entry.target.parent != parent:
+            continue
+        matches.append(entry)
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise AssertionError(f"missing target {label!r} (parent {parent!r}) in {_labels(options)}")
+    raise AssertionError(f"ambiguous target {label!r} (parent {parent!r}) in {_labels(options)}")
+
+
+def _submenu(options, label: str) -> SubmenuTarget:
+    for entry in options:
+        if isinstance(entry, SubmenuTarget) and entry.label == label:
+            return entry
+    raise AssertionError(f"missing submenu {label!r} in {_labels(options)}")
 
 
 def _fraction_index(labels: list[str], glyph: str) -> int:
@@ -80,10 +114,10 @@ def _rows_for(tab: JsonTab, *paths: tuple[int, ...]) -> list[QModelIndex]:
     return [_row_index(tab, *path) for path in paths]
 
 
-def _apply(tab: JsonTab, path: tuple[int, ...], label: str) -> bool:
+def _apply(tab: JsonTab, path: tuple[int, ...], label: str, *, parent: str | None = None) -> bool:
     rows = _rows_for(tab, path)
     options = tab.editing.subtypes.options_for_rows(rows)
-    option = _option(options, label)
+    option = _option(options, label, parent=parent)
     assert option.enabled
     return tab.editing.subtypes.apply(option.target, rows)
 
@@ -111,8 +145,8 @@ def _pin_bytes(tab: JsonTab, path: tuple[int, ...], text: str) -> JsonTreeItem:
         ("x", ["Empty", "Null"]),
         (True, ["False", "Null"]),
         (None, ["Null"]),
-        ("2024-06-18", ["1st", "Last day", "Leap day", "Null"]),
-        ("2023-06-18", ["1st", "Last day", "Null"]),
+        ("2024-06-18", ["1st", *_MONTHS, "Last day", *_LEAP_MONTHS, "Leap day", "Null"]),
+        ("2023-06-18", ["1st", *_MONTHS, "Last day", *_MONTHS, "Null"]),
         ("14:37:12", ["Midnight", "Noon", "Zero sub-second", "Null"]),
     ],
 )
@@ -410,21 +444,111 @@ def test_percent_inverse(qtbot):
 
 def test_date_targets(qtbot):
     tab = _make_tab(qtbot, {"d": "2024-06-18"})
-    assert _apply(tab, (0,), "1st")
+    assert _apply(tab, (0,), "June", parent="1st")
     assert _item_at(tab, 0).value == "2024-06-01"
-    assert _apply(tab, (0,), "Last day")
+    assert _apply(tab, (0,), "June", parent="Last day")
     assert _item_at(tab, 0).value == "2024-06-30"
     assert _apply(tab, (0,), "Leap day")
     assert _item_at(tab, 0).value == "2024-02-29"
 
 
+def test_date_catalog_headers_own_twelve_month_leaves():
+    options = build_targets([_item("2024-06-18")])
+    first = _submenu(options, "1st")
+    last = _submenu(options, "Last day")
+    assert first.order == 10
+    assert last.order == 30
+    leaves = [entry for entry in options if isinstance(entry, TargetOption) and entry.target.parent]
+    assert [entry.target.month for entry in leaves if entry.target.parent == "1st"] == list(range(1, 13))
+    assert [entry.target.month for entry in leaves if entry.target.parent == "Last day"] == list(range(1, 13))
+
+
+def test_menu_month_names_match_the_type_column_names():
+    options = build_targets([_item("2024-06-01")])
+    june = _option(options, "June", parent="1st")
+    subtype = classify_subtype(JsonType.DATE, "2024-06-01")
+    assert june.target.label == "June"
+    assert type_label(subtype, JsonType.DATE, "2024-06-01") == "1st June date"
+
+
+def test_month_targets_apply_and_undo(qtbot):
+    tab = _make_tab(qtbot, {"d": "2024-03-18"})
+    assert _apply(tab, (0,), "June", parent="1st")
+    assert _item_at(tab, 0).value == "2024-06-01"
+    tab.undo_stack.undo()
+    assert _item_at(tab, 0).value == "2024-03-18"
+
+    assert _apply(tab, (0,), "June", parent="Last day")
+    assert _item_at(tab, 0).value == "2024-06-30"
+    tab.undo_stack.undo()
+    assert _item_at(tab, 0).value == "2024-03-18"
+
+
 def test_last_day_of_february_and_leap_day_availability(qtbot):
     tab = _make_tab(qtbot, {"leap": "2024-02-10", "plain": "2023-02-10"})
-    assert _apply(tab, (0,), "Last day")
+    assert _apply(tab, (0,), "February", parent="Last day")
     assert _item_at(tab, 0).value == "2024-02-29"
 
     plain_options = tab.editing.subtypes.options_for_rows(_rows_for(tab, (1,)))
     assert "Leap day" not in _labels(plain_options)
+
+
+def test_february_last_day_annotation_tracks_leap_years():
+    leap = _option(build_targets([_item("2024-02-10")]), "February", parent="Last day")
+    assert leap.annotation == "leap day"
+    assert leap.label == "February  leap day"
+
+    plain = _option(build_targets([_item("2023-02-10")]), "February", parent="Last day")
+    assert plain.annotation is None
+    assert plain.label == "February"
+
+    mixed = build_targets([_item("2023-02-10"), _item("2024-02-10")])
+    option = _option(mixed, "February", parent="Last day")
+    assert option.annotation is None
+    assert option.label == "February"
+    assert "Leap day" not in _labels(mixed)
+
+
+def test_leap_day_is_a_plain_action_and_last_day_february_is_checked(qtbot):
+    tab = _make_tab(qtbot, {"d": "2024-02-29"})
+    options = tab.editing.subtypes.options_for_rows(_rows_for(tab, (0,)))
+
+    leap = _option(options, "Leap day")
+    assert leap.checkable is False
+    assert leap.checked is False
+
+    february = _option(options, "February", parent="Last day")
+    assert february.checked is True
+    assert [option.label for option in options if isinstance(option, TargetOption) and option.checked] == [
+        "February  leap day"
+    ]
+
+
+def test_month_targets_preserve_each_rows_year(qtbot):
+    tab = _make_tab(qtbot, {"a": "2023-01-05", "b": "2024-08-09"})
+    rows = _rows_for(tab, (0,), (1,))
+    options = tab.editing.subtypes.options_for_rows(rows)
+    assert tab.editing.subtypes.apply(_option(options, "June", parent="1st").target, rows)
+    assert _item_at(tab, 0).value == "2023-06-01"
+    assert _item_at(tab, 1).value == "2024-06-01"
+    assert tab.undo_stack.count() == 1
+    tab.undo_stack.undo()
+    assert _item_at(tab, 0).value == "2023-01-05"
+    assert _item_at(tab, 1).value == "2024-08-09"
+
+
+def test_mixed_leap_years_resolve_february_per_row(qtbot):
+    tab = _make_tab(qtbot, {"a": "2023-01-05", "b": "2024-08-09"})
+    rows = _rows_for(tab, (0,), (1,))
+    options = tab.editing.subtypes.options_for_rows(rows)
+    february = _option(options, "February", parent="Last day")
+    assert february.annotation is None
+    assert "Leap day" not in _labels(options)
+
+    assert tab.editing.subtypes.apply(february.target, rows)
+    assert _item_at(tab, 0).value == "2023-02-28"
+    assert _item_at(tab, 1).value == "2024-02-29"
+    assert tab.undo_stack.count() == 1
 
 
 def test_time_targets(qtbot):

@@ -22,7 +22,7 @@ from core.datetime_parsing.nano_time import NanoTime
 from core.datetime_parsing.regex import parse_datetime_text
 from core.safe_mpq import safe_mpq_from_any
 from tree.codecs.bytes_codec import decode_bytes, detect_binary_facets, encode_bytes
-from tree.subtypes import PERCENT_FRACTIONS, FractionSpec, match_percent_fraction
+from tree.subtypes import MONTH_NAMES, PERCENT_FRACTIONS, FractionSpec, match_percent_fraction
 from tree.types import SECRET_FAMILY, TEXT_FAMILY, BinaryContent, BinaryEncoding, JsonType
 
 
@@ -65,6 +65,19 @@ class SubtypeTarget:
     checkable: bool = True
     bold: bool = False
     annotation: str | None = None
+    month: int | None = None
+    parent_id: str | None = None
+    parent: str | None = None
+
+
+@dataclass(frozen=True)
+class SubmenuTarget:
+    """A menu header whose leaves are separate catalog entries."""
+
+    id: str
+    label: str
+    group: str
+    order: int
 
 
 @dataclass(frozen=True)
@@ -89,6 +102,8 @@ class TargetOption:
             parts.append(self.annotation)
         return "  ".join(parts)
 
+
+CatalogEntry = SubtypeTarget | SubmenuTarget
 
 _AFFIX_TYPES: frozenset[JsonType] = frozenset(
     {
@@ -179,9 +194,35 @@ _INVERSE = _target(
 _EMPTY_TEXT = _target("text.empty", "Empty", TargetOperation.SET, "value", 10, value="")
 _FALSE = _target("boolean.false", "False", TargetOperation.SET, "value", 10, value=False)
 
-_DATE_FIRST = _target("date.first", "1st", TargetOperation.DATE_FIRST, "date", 10)
-_DATE_LAST = _target("date.last", "Last day", TargetOperation.DATE_LAST, "date", 20)
-_DATE_LEAP = _target("date.leap", "Leap day", TargetOperation.DATE_LEAP, "date", 30)
+_DATE_FIRST_HEADER = SubmenuTarget("date.first", "1st", "date", 10)
+_DATE_FIRST_TARGETS: tuple[SubtypeTarget, ...] = tuple(
+    _target(
+        f"date.first.{month}",
+        MONTH_NAMES[month - 1],
+        TargetOperation.DATE_FIRST,
+        "date.first",
+        10 + month,
+        month=month,
+        parent_id=_DATE_FIRST_HEADER.id,
+        parent=_DATE_FIRST_HEADER.label,
+    )
+    for month in range(1, 13)
+)
+_DATE_LAST_HEADER = SubmenuTarget("date.last", "Last day", "date", 30)
+_DATE_LAST_TARGETS: tuple[SubtypeTarget, ...] = tuple(
+    _target(
+        f"date.last.{month}",
+        MONTH_NAMES[month - 1],
+        TargetOperation.DATE_LAST,
+        "date.last",
+        30 + month,
+        month=month,
+        parent_id=_DATE_LAST_HEADER.id,
+        parent=_DATE_LAST_HEADER.label,
+    )
+    for month in range(1, 13)
+)
+_DATE_LEAP = _target("date.leap", "Leap day", TargetOperation.DATE_LEAP, "date", 50, checkable=False)
 
 _TIME_MIDNIGHT_TARGET = _target("time.midnight", "Midnight", TargetOperation.TIME_MIDNIGHT, "time", 10)
 _TIME_NOON_TARGET = _target("time.noon", "Noon", TargetOperation.TIME_NOON, "time", 20)
@@ -369,15 +410,18 @@ def _format_datetime(value: Timestamp, json_type: JsonType) -> str:
     return value.strftime("%Y-%m-%dT%H:%M:%S") + offset
 
 
-def _date_result(operation: TargetOperation, value: Any) -> str | None:
+def _date_result(target: SubtypeTarget, value: Any) -> str | None:
     parsed = _parse_date_value(value)
     if parsed is None:
         return None
+    operation = target.operation
     if operation is TargetOperation.DATE_FIRST:
-        return parsed.replace(day=1).isoformat()
+        month = target.month or parsed.month
+        return parsed.replace(month=month, day=1).isoformat()
     if operation is TargetOperation.DATE_LAST:
-        last = calendar.monthrange(parsed.year, parsed.month)[1]
-        return parsed.replace(day=last).isoformat()
+        month = target.month or parsed.month
+        last = calendar.monthrange(parsed.year, month)[1]
+        return parsed.replace(month=month, day=last).isoformat()
     if operation is TargetOperation.DATE_LEAP:
         if not calendar.isleap(parsed.year):
             return None
@@ -473,7 +517,7 @@ def new_value_for(target: SubtypeTarget, item) -> tuple[bool, Any]:
             return False, None
         return True, mpq(-int(abs(q)))
     if operation in (TargetOperation.DATE_FIRST, TargetOperation.DATE_LAST, TargetOperation.DATE_LEAP):
-        result = _date_result(operation, item.value)
+        result = _date_result(target, item.value)
         return (result is not None), result
     if operation in (
         TargetOperation.TIME_MIDNIGHT,
@@ -520,7 +564,7 @@ def _matches(target: SubtypeTarget, item) -> bool:
         q = _as_mpq(item.value)
         return json_type is JsonType.FLOAT and q is not None and q < 0 and q.denominator == 1
     if operation in (TargetOperation.DATE_FIRST, TargetOperation.DATE_LAST, TargetOperation.DATE_LEAP):
-        result = _date_result(operation, item.value)
+        result = _date_result(target, item.value)
         return result is not None and item.value == result
     if operation is TargetOperation.TIME_MIDNIGHT:
         parsed = _parse_time_value(item.value)
@@ -576,6 +620,10 @@ def _option(target: SubtypeTarget, items: Sequence, *, enabled: bool = True) -> 
         matches = [match_percent_fraction(item.value) for item in items]
         if any(match is not None and not match.exact for match in matches):
             annotation = f"percent ~{target.fraction.glyph}" if target.fraction is not None else None
+    elif target.operation is TargetOperation.DATE_LAST and target.month == 2:
+        years = [_parse_date_value(item.value) for item in items]
+        if all(year is not None and calendar.isleap(year.year) for year in years):
+            annotation = "leap day"
     return TargetOption(target, checked=checked, enabled=enabled, annotation=annotation)
 
 
@@ -617,13 +665,18 @@ def _bytes_targets(items: Sequence) -> list[SubtypeTarget]:
     return [*_CONTENT_TARGETS, *_ENCODING_TARGETS]
 
 
-def _family_targets(family: str, items: Sequence) -> list[SubtypeTarget]:
+def _family_targets(family: str, items: Sequence) -> list[CatalogEntry]:
     if family in ("integer", "float", "percent"):
         return _numeric_targets(family, items)
     if family == "text":
         return [_EMPTY_TEXT]
     if family == "date":
-        targets = [_DATE_FIRST, _DATE_LAST]
+        targets: list[CatalogEntry] = [
+            _DATE_FIRST_HEADER,
+            *_DATE_FIRST_TARGETS,
+            _DATE_LAST_HEADER,
+            *_DATE_LAST_TARGETS,
+        ]
         years = [_parse_date_value(item.value) for item in items]
         if all(year is not None and calendar.isleap(year.year) for year in years):
             targets.append(_DATE_LEAP)
@@ -641,15 +694,20 @@ def _is_leaf_like(json_type: JsonType | None) -> bool:
     return json_type not in _CONTAINER_TYPES
 
 
-def _options(targets: Iterable[SubtypeTarget], items: Sequence, *, enabled=None) -> tuple[TargetOption, ...]:
-    options = []
+def _options(
+    targets: Iterable[CatalogEntry], items: Sequence, *, enabled=None
+) -> tuple[TargetOption | SubmenuTarget, ...]:
+    options: list[TargetOption | SubmenuTarget] = []
     for target in targets:
+        if isinstance(target, SubmenuTarget):
+            options.append(target)
+            continue
         target_enabled = True if enabled is None else enabled(target)
         options.append(_option(target, items, enabled=target_enabled))
     return tuple(options)
 
 
-def build_targets(items: Iterable) -> tuple[TargetOption, ...]:
+def build_targets(items: Iterable) -> tuple[TargetOption | SubmenuTarget, ...]:
     """Return the applicable options for a homogeneous selection."""
     selection = tuple(items)
     if not selection:
@@ -697,6 +755,7 @@ def build_targets(items: Iterable) -> tuple[TargetOption, ...]:
 
 
 __all__ = [
+    "SubmenuTarget",
     "SubtypeTarget",
     "TargetOperation",
     "TargetOption",

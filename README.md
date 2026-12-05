@@ -175,7 +175,10 @@ muted, leaving the rest of the value in its type style.
 The Type cell names the derived interpretation when one exists, such as
 `round float`, `negative round`, `midnight time`, `noontime`, `zero
 integer`, `false boolean`, `empty array`, `midnight date`, `dt+utc_midnight`,
-`dt+timezone` or `zlib (url)`. Percent fractions use unicode glyphs:
+`dt+timezone` or `zlib (url)`. A date on the first of its month reads
+`1st June date`, a month's last date reads `June last date`, and 29 February
+reads `leap day date`, which takes precedence over `February last date`.
+Other dates keep the family label `date`. Percent fractions use unicode glyphs:
 an exact terminating fraction reads `percent ½` and a close repeating
 fraction reads `percent ~⅓`. Ordinary values keep their family label, and
 the label is display-only — the type combo and saved output still use the
@@ -323,7 +326,7 @@ Targets are derived from the row's family, never stored:
 | Percent | `Zero`, `Inverse`, the 18 catalog fractions, `Null` |
 | Text | `Empty`, `Null` |
 | Boolean | `False`, `Null` |
-| Date | `1st`, `Last day`, `Leap day` (leap years only), `Null` |
+| Date | `1st` and `Last day` submenus of January through December; `February` is annotated `leap day` on leap years. `Leap day` (leap years only) and `Null` stay top-level |
 | Time | `Midnight`, `Noon`, `Zero sub-second`, `Null` |
 | Datetime | `Midnight`; zoned values also get `UTC timezone` and `Midnight UTC` |
 | Bytes | `bytes`, `zlib`, `gzip`, `base64`, `urlsafe`, and `Raw re-encode` for undecodable values |
@@ -332,8 +335,8 @@ Targets are derived from the row's family, never stored:
 State targets form one exclusive set: at most one is current, drawn with a
 radio indicator by styles that support it, and with a leading `✔` on the
 bare label where they do not. `Negate`, `Inverse`, `Round negative`,
-`Clear` and `Raw re-encode` are actions: they stay plain, never checked and
-never carry a state marker. A multi-selection offers only targets shared by
+`Leap day`, `Clear` and `Raw re-encode` are actions: they stay plain, never
+checked and never carry a state marker. A multi-selection offers only targets shared by
 every selected row, and disagreement marks no state target. Leaves from
 different families still share `Null`.
 Containers offer `Clear` for any mix of arrays and objects but never

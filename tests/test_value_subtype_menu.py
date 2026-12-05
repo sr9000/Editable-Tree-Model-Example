@@ -10,6 +10,22 @@ import documents.states.editing.subtype_controller as subtype_controller
 from documents.tab import JsonTab
 from tree_actions.context_menu import show_context_menu
 
+_MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+_LEAP_MONTHS = ["February  leap day" if name == "February" else name for name in _MONTHS]
+
 
 def _make_tab(qtbot, data, *, show_root: bool = False) -> JsonTab:
     tab = JsonTab(lambda *_: None, data=data, show_root=show_root)
@@ -71,6 +87,27 @@ def _trigger(menu: QMenu, label: str) -> None:
     _action(menu, label).trigger()
     menu.close()
     QApplication.processEvents()
+
+
+def _submenu(menu: QMenu, label: str) -> QMenu:
+    submenu = _action(menu, label).menu()
+    assert submenu is not None, f"{label!r} is not a submenu"
+    return submenu
+
+
+def _trigger_submenu(menu: QMenu, parent: str, label: str) -> None:
+    _action(_submenu(menu, parent), label).trigger()
+    menu.close()
+    QApplication.processEvents()
+
+
+def _checked(menu: QMenu) -> list:
+    checked = [action for action in menu.actions() if action.isCheckable() and action.isChecked()]
+    for action in menu.actions():
+        submenu = action.menu()
+        if submenu is not None:
+            checked.extend(item for item in submenu.actions() if item.isCheckable() and item.isChecked())
+    return checked
 
 
 # ---------------------------------------------------------------------------
@@ -244,6 +281,73 @@ def test_alt_t_stays_available_while_filtering(qtbot):
 
 
 # ---------------------------------------------------------------------------
+# Date month submenus
+# ---------------------------------------------------------------------------
+
+
+def test_date_menu_nests_month_submenus(qtbot):
+    tab = _make_tab(qtbot, {"d": "2024-06-18"})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    assert [action.text() for action in menu.actions() if action.menu()] == ["1st", "Last day"]
+    assert _labels(_submenu(menu, "1st")) == _MONTHS
+    assert _labels(_submenu(menu, "Last day")) == _LEAP_MONTHS
+    assert _labels(menu) == ["1st", "Last day", "Leap day", "Null"]
+    _close_menus(tab)
+
+
+def test_date_menu_checks_the_current_month_entry(qtbot, monkeypatch):
+    monkeypatch.setattr(subtype_controller, "_supports_exclusive_indicator", lambda _style: True)
+
+    tab = _make_tab(qtbot, {"d": "2024-06-01"})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    june = _action(_submenu(menu, "1st"), "June")
+    assert june.isCheckable()
+    assert june.isChecked()
+    assert [action.text() for action in _checked(menu)] == ["June"]
+    _close_menus(tab)
+
+
+def test_leap_day_type_menu_checks_last_day_february_and_keeps_leap_plain(qtbot, monkeypatch):
+    monkeypatch.setattr(subtype_controller, "_supports_exclusive_indicator", lambda _style: True)
+
+    tab = _make_tab(qtbot, {"d": "2024-02-29"})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    assert [action.text() for action in _checked(menu)] == ["February  leap day"]
+    assert _action(_submenu(menu, "Last day"), "February  leap day").isChecked()
+
+    leap = _action(menu, "Leap day")
+    assert not leap.isCheckable()
+    assert leap.actionGroup() is None
+    _close_menus(tab)
+
+
+def test_date_menu_fallback_marks_months_inside_submenus(qtbot, monkeypatch):
+    monkeypatch.setattr(subtype_controller, "_supports_exclusive_indicator", lambda _style: False)
+
+    tab = _make_tab(qtbot, {"d": "2024-06-01"})
+    _select(tab, (0,))
+    menu = _open_alt_t(tab)
+
+    first = _submenu(menu, "1st")
+    june = _action(first, f"{subtype_controller._CHECK_MARK} June")
+    assert not june.isCheckable()
+    assert not any(action.isCheckable() for action in first.actions())
+    assert not any(action.isSeparator() for action in first.actions())
+    assert not any(action.isSeparator() for action in _submenu(menu, "Last day").actions())
+
+    separators = [index for index, action in enumerate(menu.actions()) if action.isSeparator()]
+    assert len(separators) == 1
+    assert menu.actions()[separators[0] + 1].text() == "Null"
+    _close_menus(tab)
+
+
+# ---------------------------------------------------------------------------
 # Context submenu
 # ---------------------------------------------------------------------------
 
@@ -292,6 +396,24 @@ def test_context_subtype_submenu_applies_to_the_selection(qtbot):
 
     assert _item_at(tab, 0).value == -1
     assert _item_at(tab, 1).value == -2
+    assert tab.undo_stack.count() == 1
+
+
+def test_context_subtype_submenu_nests_month_targets(qtbot):
+    tab = _make_tab(qtbot, {"a": "2023-01-05", "b": "2024-08-09"})
+    _select(tab, (0,), (1,))
+    menu = _context_menu_for(tab, (0,), 2)
+    assert menu is not None
+    submenu = _subtype_submenu(menu)
+    assert submenu is not None
+
+    assert [action.text() for action in submenu.actions() if action.menu()] == ["1st", "Last day"]
+    assert _labels(_submenu(submenu, "1st")) == _MONTHS
+    _trigger_submenu(submenu, "1st", "June")
+    menu.close()
+
+    assert _item_at(tab, 0).value == "2023-06-01"
+    assert _item_at(tab, 1).value == "2024-06-01"
     assert tab.undo_stack.count() == 1
 
 
