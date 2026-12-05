@@ -18,37 +18,39 @@ def _focus_target(parent: QWidget) -> QWidget:
     if isinstance(owner, QAbstractScrollArea):
         return owner
     focused = QApplication.focusWidget()
-    if focused is not None:
-        return focused
-    return parent
+    return focused if focused is not None else parent
 
 
-class ColorPickerDialog(QColorDialog):
-    """Thin, app-agnostic ``QColorDialog`` wrapper.
+def _restore_focus(target: QWidget) -> None:
+    target.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    The host supplies the initial colour, whether alpha is editable, a
-    window title, and a callback invoked with the selected ``QColor``.
-    Encoding/committing the picked colour stays with the host.
+
+def create_color_picker(
+    parent: QWidget,
+    *,
+    initial: QColor,
+    with_alpha: bool,
+    title: str,
+    callback: Callable[[QColor], None],
+) -> QColorDialog:
+    """Create a colour picker backed by a plain ``QColorDialog``.
+
+    ``initial`` is the item's current colour, so adjusting an existing value
+    starts from that colour instead of a default.
+
+    Deliberately *not* a Python subclass: in PySide6 6.11 a subclassed
+    ``QColorDialog`` leaves its window-modal blocker in the application's
+    modal stack after it closes, which freezes the parent window even though
+    the dialog is hidden. A plain instance releases the blocker correctly.
     """
-
-    def __init__(
-        self,
-        parent: QWidget,
-        *,
-        initial: QColor,
-        with_alpha: bool,
-        title: str,
-        callback: Callable[[QColor], None],
-    ) -> None:
-        super().__init__(parent, currentColor=initial)
-        if with_alpha:
-            self.setOption(QColorDialog.ColorDialogOption.ShowAlphaChannel, True)
-        self.setWindowTitle(title)
-        self.colorSelected.connect(callback)
-        self._restore_focus_to = _focus_target(parent)
-        self.finished.connect(self._restore_focus)
-
-    def _restore_focus(self, _result: int) -> None:
-        target = self._restore_focus_to
-        if target is not None:
-            target.setFocus(Qt.FocusReason.OtherFocusReason)
+    dialog = QColorDialog(parent)
+    if with_alpha:
+        # Enable alpha before setting the colour: the constructor's
+        # currentColor path drops the alpha when the channel is disabled.
+        dialog.setOption(QColorDialog.ColorDialogOption.ShowAlphaChannel, True)
+    dialog.setCurrentColor(initial)
+    dialog.setWindowTitle(title)
+    dialog.colorSelected.connect(callback)
+    focus_target = _focus_target(parent)
+    dialog.finished.connect(lambda _result: _restore_focus(focus_target))
+    return dialog

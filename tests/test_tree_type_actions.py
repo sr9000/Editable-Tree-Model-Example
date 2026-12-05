@@ -3,10 +3,9 @@ from __future__ import annotations
 from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QComboBox, QStyleOptionViewItem
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QColorDialog, QComboBox, QStyleOptionViewItem
 
 from documents.tab import JsonTab
-from editors.windowed.color_dialog import ColorPickerDialog
 from tree.types import BASIC_USER_SELECTABLE_TYPES, USER_SELECTABLE_TYPES, JsonType
 from tree_actions.context_menu import show_context_menu
 
@@ -67,9 +66,9 @@ def _mouse_activate_entry(combo: QComboBox, json_type: JsonType) -> None:
     QTest.mouseClick(combo.view().viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, rect.center())
 
 
-def _wait_for_color_picker(tab: JsonTab, qtbot) -> ColorPickerDialog:
-    qtbot.waitUntil(lambda: bool(tab.findChildren(ColorPickerDialog)), timeout=3000)
-    return tab.findChildren(ColorPickerDialog)[-1]
+def _wait_for_color_picker(tab: JsonTab, qtbot) -> QColorDialog:
+    qtbot.waitUntil(lambda: bool(tab.findChildren(QColorDialog)), timeout=3000)
+    return tab.findChildren(QColorDialog)[-1]
 
 
 def test_basic_type_menu_contains_only_basic_types(qtbot):
@@ -328,6 +327,12 @@ def test_rgb_type_from_menu_opens_picker_and_accept_commits(qtbot):
     assert tab.view.state() != QAbstractItemView.State.EditingState
     dialog = _wait_for_color_picker(tab, qtbot)
     assert dialog in tab.view_state.value_delegate._active_dialogs
+    # Must stay a plain QColorDialog: a Python subclass leaves the modal
+    # blocker in Qt's stack on Wayland after the dialog closes.
+    assert type(dialog) is QColorDialog
+    # A plain QColorDialog keeps the constructed colour; a subclassed one
+    # reset it to white in the affected PySide6 version.
+    assert dialog.currentColor().name() == _row_item(tab).value
     dialog.setCurrentColor(QColor("#123456"))
     dialog.accept()
     QApplication.processEvents()
@@ -335,6 +340,42 @@ def test_rgb_type_from_menu_opens_picker_and_accept_commits(qtbot):
     assert _row_item(tab).value == "#123456"
     assert tab.view.state() != QAbstractItemView.State.EditingState
     assert dialog not in tab.view_state.value_delegate._active_dialogs
+    assert QApplication.activeModalWidget() is None
+
+
+def test_color_picker_starts_from_existing_rgb_value(qtbot):
+    tab = _make_tab(qtbot, {"color": "#123456"})
+    _select(tab, 0)
+    item = _row_item(tab)
+    assert item.json_type is JsonType.COLOR_RGB
+
+    value_index = tab.model.index(0, 2)
+    view_index = tab.view_controller.source_to_view(value_index)
+    tab.view.setCurrentIndex(view_index)
+    tab.view.edit(view_index)
+
+    dialog = _wait_for_color_picker(tab, qtbot)
+    assert dialog.currentColor().name() == "#123456"
+    dialog.reject()
+    QApplication.processEvents()
+
+
+def test_rgba_picker_preserves_existing_alpha(qtbot):
+    tab = _make_tab(qtbot, {"color": "#12345680"})
+    _select(tab, 0)
+    item = _row_item(tab)
+    assert item.json_type is JsonType.COLOR_RGBA
+
+    value_index = tab.model.index(0, 2)
+    view_index = tab.view_controller.source_to_view(value_index)
+    tab.view.setCurrentIndex(view_index)
+    tab.view.edit(view_index)
+
+    dialog = _wait_for_color_picker(tab, qtbot)
+    assert dialog.currentColor().name() == "#123456"
+    assert dialog.currentColor().alpha() == 0x80
+    dialog.reject()
+    QApplication.processEvents()
 
 
 def test_rgb_picker_cancel_keeps_value_and_restores_tree(qtbot):
@@ -354,6 +395,7 @@ def test_rgb_picker_cancel_keeps_value_and_restores_tree(qtbot):
     assert item.value == before_value
     assert tab.view.state() != QAbstractItemView.State.EditingState
     assert dialog not in tab.view_state.value_delegate._active_dialogs
+    assert QApplication.activeModalWidget() is None
     qtbot.keyClick(tab.view.viewport(), Qt.Key.Key_Down)
     QApplication.processEvents()
     assert tab.view.currentIndex().row() == 1

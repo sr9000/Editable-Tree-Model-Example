@@ -37,11 +37,13 @@ Alternatives considered:
 
 Qt may also close the editor by focus-out after activation. Guard with a per-editor `_committed` flag (or disconnect the activation connection before emitting). The commit is idempotent in the model, but a second commit would create an unnecessary undo command, so the guard is required.
 
-### Keep the colour dialog owned and defer it to the next event turn
+### Keep the colour dialog owned, plain, and deferred to the next event turn
 
-Retain the `ColorPickerDialog` on the delegate (or a small owning container), open it with `open()`, and clear the reference on `finished`. The existing `on_type_changed` path already defers `reopen_value_editor` with `QTimer.singleShot(0, ...)`; keep that deferral so the type commit finishes before the picker is created.
+Retain the dialog on the delegate (or a small owning container), open it with `open()`, and clear the reference on `finished`. The existing `on_type_changed` path already defers `reopen_value_editor` with `QTimer.singleShot(0, ...)`; keep that deferral so the type commit finishes before the picker is created.
 
-On `colorSelected`, commit the colour to the persistent value index. On reject or window close, restore focus to the tree view and leave the committed type/value as they were when the picker opened.
+On `colorSelected`, commit the colour to the persistent value index. On reject or window close, restore focus to the tree view and leave the committed type/value as they were when the picker opened. Pass the item's current colour as the picker's initial colour; for RGBA, enable the alpha channel before applying that colour so the existing alpha is preserved.
+
+Do **not** subclass `QColorDialog`. In PySide6 6.11 on Wayland a Python subclass leaves the window-modal blocker in the application's modal stack after `accept()` or `reject()`: the dialog hides, but `QApplication.activeModalWidget()` still returns it and the parent window never gets input back. A plain `QColorDialog` instance with the same signal wiring releases the blocker. The editor factory therefore creates a plain dialog and keeps the focus-restore handler outside the class. This also avoids the Qt widget-dialog path resetting the constructed initial colour to white; the plain dialog uses the platform native picker when one is available.
 
 Alternatives considered:
 
