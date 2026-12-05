@@ -26,7 +26,7 @@ from editors.inline.datetime.better_dt_editor import BetterDateTimeEditor
 from editors.inline.mpq_spinbox import QMpqSpinBox
 from editors.inline.raw_numeric_line import RawNumericLineEdit
 from editors.inline.secret_line import _SecretEditorWatcher, _SecretLineEdit
-from editors.windowed.color_dialog import ColorPickerDialog
+from editors.windowed.color_dialog import create_color_picker
 from editors.windowed.hex_dialog import QHexDialog
 from editors.windowed.multiline_dialog import QMultilineDialog
 from state.edit_limits import get_multiline_edit_warning_limit_chars, get_string_edit_warning_limit_chars
@@ -206,13 +206,18 @@ def create_value_editor(
                 text = color_to_html(selected, target_type)
                 _commit(delegate, pidx, text, Qt.ItemDataRole.EditRole, host=parent)
 
-            ColorPickerDialog(
+            dialog = create_color_picker(
                 parent,
                 initial=initial,
                 with_alpha=with_alpha,
                 title="Pick color (RGBA)" if with_alpha else "Pick color (RGB)",
                 callback=_on_color_selected,
-            ).open()
+            )
+            # Keep the wrapper alive for the dialog's lifetime; otherwise its
+            # callback connections can be collected while the window is open.
+            delegate._retain_dialog(dialog)
+            dialog.finished.connect(lambda _result, d=dialog: delegate._release_dialog(d))
+            dialog.open()
             return None
 
         case JsonType.BYTES | JsonType.ZLIB | JsonType.GZIP:

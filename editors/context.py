@@ -25,6 +25,10 @@ class ValueDelegateProtocol(Protocol):
 
     def _mark_editor_open(self, index: QModelIndex | QPersistentModelIndex) -> None: ...
 
+    def _retain_dialog(self, dialog: QWidget) -> None: ...
+
+    def _release_dialog(self, dialog: QWidget) -> None: ...
+
 
 class EditorContextProtocol(Protocol):
     """Host-side seam: the only way an editor reaches the application.
