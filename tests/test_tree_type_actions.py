@@ -355,7 +355,6 @@ def test_color_picker_starts_from_existing_rgb_value(qtbot):
     tab.view.edit(view_index)
 
     dialog = _wait_for_color_picker(tab, qtbot)
-    assert dialog.testOption(QColorDialog.ColorDialogOption.DontUseNativeDialog)
     assert dialog.currentColor().name() == "#123456"
     dialog.reject()
     QApplication.processEvents()

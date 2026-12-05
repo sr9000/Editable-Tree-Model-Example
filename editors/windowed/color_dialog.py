@@ -2,9 +2,33 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QColorDialog, QWidget
+
+
+class _InitialColorSync(QObject):
+    """Re-apply the colour after a native picker finishes showing.
+
+    Native pickers may build their palette during ``show`` and visually keep
+    the previous selection even though ``currentColor`` was set before
+    ``open()``. Re-applying on the next event turn keeps the visible
+    selection and the committed value on the item's colour.
+    """
+
+    def __init__(self, dialog: QColorDialog, initial: QColor) -> None:
+        super().__init__(dialog)
+        self._dialog = dialog
+        self._initial = QColor(initial)
+
+    def eventFilter(self, obj, event):  # type: ignore[override]
+        if event.type() == QEvent.Type.Show:
+            QTimer.singleShot(0, self._apply)
+        return False
+
+    def _apply(self) -> None:
+        if self._dialog.isVisible():
+            self._dialog.setCurrentColor(self._initial)
 
 
 def _focus_target(parent: QWidget) -> QWidget:
@@ -36,7 +60,8 @@ def create_color_picker(
     """Create a colour picker backed by a plain ``QColorDialog``.
 
     ``initial`` is the item's current colour, so adjusting an existing value
-    starts from that colour instead of a default.
+    starts from that colour instead of a default. It is applied before
+    ``open()`` so the platform-native picker starts from it too.
 
     Deliberately *not* a Python subclass: in PySide6 6.11 a subclassed
     ``QColorDialog`` leaves its window-modal blocker in the application's
@@ -44,10 +69,6 @@ def create_color_picker(
     the dialog is hidden. A plain instance releases the blocker correctly.
     """
     dialog = QColorDialog(parent)
-    # Use the Qt widget picker everywhere: the native picker on some desktops
-    # remembers an unrelated last colour (e.g. BF4040) and does not reliably
-    # start from the item's current value.
-    dialog.setOption(QColorDialog.ColorDialogOption.DontUseNativeDialog, True)
     if with_alpha:
         # Enable alpha before setting the colour: the constructor's
         # currentColor path drops the alpha when the channel is disabled.
@@ -55,6 +76,9 @@ def create_color_picker(
     dialog.setCurrentColor(initial)
     dialog.setWindowTitle(title)
     dialog.colorSelected.connect(callback)
+    color_sync = _InitialColorSync(dialog, initial)
+    dialog.installEventFilter(color_sync)
+    dialog._initial_color_sync = color_sync  # keep the Python wrapper alive
     focus_target = _focus_target(parent)
     dialog.finished.connect(lambda _result: _restore_focus(focus_target))
     return dialog
