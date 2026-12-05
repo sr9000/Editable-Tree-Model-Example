@@ -18,11 +18,11 @@
 
 ## 3. Whole-value muting
 
-- [ ] 3.1 Render `[]` and `{}` for empty containers and attach a whole-value mute span; verify empty and non-empty container display tests pass
-- [ ] 3.2 Apply the null foreground plus italic to null, empty text, zero integer, zero float, false and zero percent, and fall back to the palette base foreground when the theme has no null foreground; verify the paint tests for each case
-- [ ] 3.3 Apply selection and validation precedence so selected rows unmute and validation foreground/badge win; verify the precedence tests
-- [ ] 3.4 Exclude whitespace-only strings, zero affix numbers and raw numeric values from whole-value muting; verify the exclusion tests
-- [ ] 3.5 Document the muted catalog and empty-container literals in the README value-display section; verify the documented examples match the rendered values
+- [x] 3.1 Render `[]` and `{}` for empty containers and attach a whole-value mute span; verify empty and non-empty container display tests pass
+- [x] 3.2 Apply the null foreground plus italic to null, empty text, zero integer, zero float, false and zero percent, and fall back to the palette base foreground when the theme has no null foreground; verify the paint tests for each case
+- [x] 3.3 Apply selection and validation precedence so selected rows unmute and validation foreground/badge win; verify the precedence tests
+- [x] 3.4 Exclude whitespace-only strings, zero affix numbers and raw numeric values from whole-value muting; verify the exclusion tests
+- [x] 3.5 Document the muted catalog and empty-container literals in the README value-display section; verify the documented examples match the rendered values
 
 ## 4. Partial-span muting
 

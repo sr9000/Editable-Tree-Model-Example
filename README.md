@@ -127,14 +127,28 @@ The app infers and displays a `JsonType` for each value. Common kinds:
 - Secrets: single-line and multiline values are masked in the tree.
 - Dates: date, time, naive datetime, timezone datetime, UTC `Z`
   datetime.
-- Binary: bytes, zlib, gzip and the URL-safe `bytes (url)`,
-  `zlib (url)`, `gzip (url)` variants, stored as base64 text.
+- Binary: one `bytes` type stored as base64 text; its content
+  (`bytes`, `zlib`, `gzip`) and encoding (`base64`, `urlsafe`) are
+  derived facets shown in the reader.
 - Colors: `rgb` / `rgba` hex values with swatch previews.
 - Structure: object, array, null, boolean.
 
 Specialized editors include arbitrary-precision spin boxes, segmented
 datetime editing, multiline and hex dialogs, masked secret editors,
 and a color dialog.
+
+### Value display
+
+Quiet defaults are muted in the value cell: `null`, empty text, empty
+arrays and objects, zero integers and floats, `false`, and zero percents
+use the theme's null foreground and italic. Empty containers render as
+`[]` and `{}`; non-empty containers keep their child count and preview.
+
+Muting is display-only and yields to context. A selected row uses the
+selection foreground, a validation error or warning uses the validation
+foreground and badge, and whitespace-only strings, zero currency or units
+numbers and raw numeric values are never muted. When a theme defines no
+null foreground, muted text falls back to the palette's base foreground.
 
 ### Validation
 

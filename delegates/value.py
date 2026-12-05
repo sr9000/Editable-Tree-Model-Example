@@ -5,7 +5,13 @@ from PySide6.QtWidgets import QStyle, QStyleOptionViewItem, QTreeView, QWidget
 from core.datetime_parsing.enums import DateTimeCategory
 from delegates.base import _TextEditorDelegateBase, paint_editor_underlay
 from delegates.edit_context import DefaultEditContext, DelegateEditContext
-from delegates.formatting.value_formatting import _apply_type_style, format_default, format_value
+from delegates.formatting.value_formatting import (
+    _apply_muted_style,
+    _apply_type_style,
+    _apply_validation_style,
+    format_default,
+    format_value,
+)
 from delegates.validation_badge import draw_severity_badge
 from editors.factory import create_value_editor, set_value_editor_data, set_value_model_data
 from editors.inline.secret_line import _SecretEditorWatcher
@@ -143,23 +149,42 @@ class ValueDelegate(_TextEditorDelegateBase):
         if typed in (JsonType.ARRAY, JsonType.OBJECT) and isinstance(option.widget, QTreeView):
             tree_index = index.siblingAtColumn(0)
             show_preview = not option.widget.isExpanded(tree_index)
-        option.text = self._format_value(
+        formatted = self._format_value(
             raw,
             typed,
             item=item if isinstance(item, JsonTreeItem) else None,
             show_preview=show_preview,
-        ).text
+        )
+        option.text = formatted.text
         if typed in (JsonType.COLOR_RGB, JsonType.COLOR_RGBA) and isinstance(raw, str):
             swatch = self._color_swatch_icon(raw, option)
             if swatch is not None:
                 option.icon = swatch
                 option.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
         if typed is not None:
             _apply_type_style(
                 option,
                 self._theme.types[typed],
-                selected=bool(option.state & QStyle.StateFlag.State_Selected),
+                selected=selected,
                 allow_background=True,
+            )
+        # Validation wins over the muted appearance; selection wins over both
+        # foregrounds but the style still supplies the selection colour.
+        severity = index.data(VALIDATION_SEVERITY_ROLE)
+        if severity is not None:
+            _apply_validation_style(
+                option,
+                self._theme.palette.validation,
+                severity,
+                selected=selected,
+            )
+        elif formatted.whole_muted:
+            _apply_muted_style(
+                option,
+                self._theme.types[JsonType.NULL],
+                selected=selected,
+                base_fg=self._theme.palette.base_fg,
             )
         option.font = self._apply_monospace_font(option.font)
 
