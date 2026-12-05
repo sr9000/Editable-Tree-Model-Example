@@ -206,13 +206,18 @@ def create_value_editor(
                 text = color_to_html(selected, target_type)
                 _commit(delegate, pidx, text, Qt.ItemDataRole.EditRole, host=parent)
 
-            ColorPickerDialog(
+            dialog = ColorPickerDialog(
                 parent,
                 initial=initial,
                 with_alpha=with_alpha,
                 title="Pick color (RGBA)" if with_alpha else "Pick color (RGB)",
                 callback=_on_color_selected,
-            ).open()
+            )
+            # Keep the wrapper alive for the dialog's lifetime; otherwise its
+            # callback connections can be collected while the window is open.
+            delegate._retain_dialog(dialog)
+            dialog.finished.connect(lambda _result, d=dialog: delegate._release_dialog(d))
+            dialog.open()
             return None
 
         case JsonType.BYTES | JsonType.ZLIB | JsonType.GZIP:

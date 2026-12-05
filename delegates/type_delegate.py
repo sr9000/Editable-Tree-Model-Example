@@ -65,6 +65,9 @@ class JsonTypeDelegate(QStyledItemDelegate):
         # ``_interactive`` backchannel.
         self.last_edit_result: EditResult | None = None
         self._active_type_edit_index: QPersistentModelIndex | None = None
+        # Guards against a second commit when activation and focus-out both
+        # try to close the same type editor. Cleared in ``destroyEditor``.
+        self._committed_editors: set[QWidget] = set()
 
     def set_edit_context(self, context: DelegateEditContext | None) -> None:
         self._edit_context = context
@@ -169,13 +172,26 @@ class JsonTypeDelegate(QStyledItemDelegate):
         editor.view().setIconSize(icon_size)
         for tp in self._types_for_index(index):
             editor.addItem(self._icon_provider.for_type(tp), tp.value, tp)
+        # ``activated`` fires only for a user choice, whether it comes from a
+        # mouse click in the popup or from pressing Enter there. Qt does not
+        # commit an item-delegate editor from that signal by itself, so the
+        # row would keep its old type and the view would stay in EditingState.
+        editor.activated.connect(lambda _row, ed=editor: self._commit_activated_editor(ed))
         self._set_active_type_edit_index(self._source_index(index))
         return editor
+
+    def _commit_activated_editor(self, editor: QWidget) -> None:
+        """Commit and close *editor* after the user activates a type entry."""
+        if editor in self._committed_editors:
+            return
+        self.commitData.emit(editor)
+        self.closeEditor.emit(editor, self.EndEditHint.NoHint)
 
     def destroyEditor(self, editor: QWidget, index: QModelIndex) -> None:  # type: ignore[override]
         try:
             super().destroyEditor(editor, index)
         finally:
+            self._committed_editors.discard(editor)
             source_index = self._source_index(index)
             if self._is_active_type_edit_index(source_index):
                 self._set_active_type_edit_index(QModelIndex())
@@ -191,6 +207,9 @@ class JsonTypeDelegate(QStyledItemDelegate):
         editor.setCurrentIndex(idx if idx >= 0 else 0)
 
     def setModelData(self, editor: QComboBox, model: QAbstractItemModel, index: QModelIndex):
+        if editor in self._committed_editors:
+            return
+        self._committed_editors.add(editor)
         selected_type = editor.currentData()
 
         self._interactive = True

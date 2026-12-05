@@ -41,6 +41,10 @@ class ValueDelegate(_TextEditorDelegateBase):
         self._monospace_fields_enabled = False
         self._mono_family = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
         self._secret_watchers: dict[QWidget, _SecretEditorWatcher] = {}
+        # Windowed editors (notably the colour picker) are parented to the
+        # viewport, but Qt must not let their Python wrapper be collected while
+        # they are open or the callback connections die with it.
+        self._active_dialogs: set[QWidget] = set()
         self._edit_context: DelegateEditContext | None = edit_context
 
     # ----- edit-context plumbing -----
@@ -64,6 +68,12 @@ class ValueDelegate(_TextEditorDelegateBase):
     def set_monospace_font_family(self, family: str) -> None:
         if family:
             self._mono_family = str(family)
+
+    def _retain_dialog(self, dialog: QWidget) -> None:
+        self._active_dialogs.add(dialog)
+
+    def _release_dialog(self, dialog: QWidget) -> None:
+        self._active_dialogs.discard(dialog)
 
     def _apply_monospace_font(self, font: QFont) -> QFont:
         if not self._monospace_fields_enabled:
