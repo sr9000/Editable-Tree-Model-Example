@@ -8,10 +8,10 @@
 
 ## 1. Display preference storage and View menu
 
-- [ ] 1.1 Add `state/display_preferences.py` with `get_array_index_base()` / `set_array_index_base()` (default `1`, coerced to `0` or `1`) and `get_max_navbar_items()` / `set_max_navbar_items()` (default `7`, coerced to at least `3`); verify with focused unit tests for defaults, persistence and invalid values.
-- [ ] 1.2 Add `app/view_settings.py` with `ViewSettingsPresenter`, a `Display Options` submenu placed in the View menu, the `Array indices` exclusive `QActionGroup`, the `Max navigation items...` prompt and the `Base64 inference minimum bytes...` action; verify with a new `tests/test_view_settings_menu.py` covering menu contents, checked state and current-value labels.
-- [ ] 1.3 Remove the base64 inference action and its setter from `app/app_settings.py` while keeping the four edit-warning limits; update `tests/test_edit_limits_menu.py` and `tests/test_app_settings_presenter.py` to assert the new placement and that the base64 key still persists.
-- [ ] 1.4 Wire `ViewSettingsPresenter` into `MainWindow` construction and `main_window_actions`; verify the View menu opens with Display Options and no duplicate base64 entry remains under File.
+- [x] 1.1 Add `state/display_preferences.py` with `get_array_index_base()` / `set_array_index_base()` (default `1`, coerced to `0` or `1`) and `get_max_navbar_items()` / `set_max_navbar_items()` (default `7`, coerced to at least `3`); verify with focused unit tests for defaults, persistence and invalid values.
+- [x] 1.2 Add `app/view_settings.py` with `ViewSettingsPresenter`, a `Display Options` submenu placed in the View menu, the `Array indices` exclusive `QActionGroup`, the `Max navigation items...` prompt and the `Base64 inference minimum bytes...` action; verify with a new `tests/test_view_settings_menu.py` covering menu contents, checked state and current-value labels.
+- [x] 1.3 Remove the base64 inference action and its setter from `app/app_settings.py` while keeping the four edit-warning limits; update `tests/test_edit_limits_menu.py` and `tests/test_app_settings_presenter.py` to assert the new placement and that the base64 key still persists.
+- [x] 1.4 Wire `ViewSettingsPresenter` into `MainWindow` construction and `main_window_actions`; verify the View menu opens with Display Options and no duplicate base64 entry remains under File.
 
 ## 2. Array index display base
 

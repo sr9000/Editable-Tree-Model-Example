@@ -31,6 +31,7 @@ from app.schema_tab_pool import SchemaTabPool
 from app.tab_lifecycle import TabLifecyclePresenter
 from app.theme_controller import ThemeController
 from app.validation_presenter import DockValidationPresenter
+from app.view_settings import ViewSettingsPresenter
 from documents.composition.marker import JsonTabWidgetMarker
 from documents.seams.document_protocol import Document
 from settings import APPLICATION_ID, WINDOW_DEFAULT_SIZE
@@ -134,6 +135,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.fileMenu.insertAction(self.appExitAction, self.fileCloseTabAction)
         self.fileMenu.insertAction(self.appExitAction, self.fileReopenTabAction)
         self._app_settings = AppSettingsPresenter(self)
+        self._view_settings = ViewSettingsPresenter(self)
         refresh_recent_menu(self)
         self._dock_validation = DockValidationPresenter(self)
         self._setup_switch_case_actions_menu()
