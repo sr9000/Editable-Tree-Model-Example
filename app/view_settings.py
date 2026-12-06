@@ -103,12 +103,14 @@ class ViewSettingsPresenter(QObject):
             return
         set_max_navbar_items(value)
         self.refresh_display_options_menu_entries()
+        self._win._apply_display_preferences()
         win.statusBar.showMessage(win.tr("Updated maximum navigation items"), 2000)
 
     def _set_array_index_base(self, base: int) -> None:
         win = self._win
         set_array_index_base(base)
         self.refresh_display_options_menu_entries()
+        self._win._apply_display_preferences()
         win.statusBar.showMessage(win.tr("Updated array index display base"), 2000)
 
 

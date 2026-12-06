@@ -277,6 +277,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
                 tabs.append(widget)
         return tabs
 
+    def _apply_display_preferences(self) -> None:
+        for tab in self._theme_tabs():
+            tab.refresh_display_preferences()
+
     def _on_theme_applied(self, theme, icon_provider) -> None:
         self._theme = theme
         self._icon_provider = icon_provider

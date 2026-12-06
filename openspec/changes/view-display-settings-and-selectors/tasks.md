@@ -37,9 +37,9 @@
 
 ## 5. Live refresh and integration
 
-- [ ] 5.1 Add a tab-level refresh method and a `MainWindow` hook that applies the index base and navigation limit to every open tab, repaints the tree, re-runs an active filter and rebuilds the navbar; verify with a multi-tab `tests/test_view_settings_menu.py` case that selection, expansion and history survive.
-- [ ] 5.2 Verify changing the base64 minimum affects the next inference attempt only and does not reload the document; add a focused test alongside the existing inference-limit tests.
-- [ ] 5.3 Run the targeted suites (`QT_QPA_PLATFORM=offscreen uv run pytest tests/test_view_settings_menu.py tests/test_tree_navigation_widgets.py tests/test_tree_navigation_smoke.py tests/test_phase_5_3_status_bar_navbar.py tests/test_edit_limits_menu.py tests/test_app_settings_presenter.py tests/test_selector.py -q`), then `timeout 1200 make gate`, and confirm the full gate is green.
+- [x] 5.1 Add a tab-level refresh method and a `MainWindow` hook that applies the index base and navigation limit to every open tab, repaints the tree, re-runs an active filter and rebuilds the navbar; verify with a multi-tab `tests/test_view_settings_menu.py` case that selection, expansion and history survive.
+- [x] 5.2 Verify changing the base64 minimum affects the next inference attempt only and does not reload the document; add a focused test alongside the existing inference-limit tests.
+- [x] 5.3 Run the targeted suites (`QT_QPA_PLATFORM=offscreen uv run pytest tests/test_view_settings_menu.py tests/test_tree_navigation_widgets.py tests/test_tree_navigation_smoke.py tests/test_phase_5_3_status_bar_navbar.py tests/test_edit_limits_menu.py tests/test_app_settings_presenter.py tests/test_selector.py -q`), then `timeout 1200 make gate`, and confirm the full gate is green.
 
 ## Workflow follow-up
 

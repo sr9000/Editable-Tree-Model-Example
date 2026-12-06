@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+
 from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import QApplication
 
 from app.main_window import MainWindow
 from documents.tab import JsonTab
@@ -17,6 +20,7 @@ from state.display_preferences import (
     set_max_navbar_items,
 )
 from state.edit_limits import get_binary_inference_min_bytes, set_binary_inference_min_bytes
+from tree.types import JsonType, parse_json_type
 from units import format_bytes
 
 
@@ -24,6 +28,16 @@ def _window(qtbot):
     win = MainWindow(yaml_filename="")
     qtbot.addWidget(win)
     return win
+
+
+def _add_tab(win, qtbot, data) -> JsonTab:
+    tab = JsonTab(lambda *_: None, data=data, show_root=True)
+    qtbot.addWidget(tab)
+    win.tabWidget.addTab(tab, "tab")
+    tab.show()
+    tab.view.expandAll()
+    QApplication.processEvents()
+    return tab
 
 
 # ── persisted values ─────────────────────────────────────────────────────
@@ -167,3 +181,71 @@ def test_base64_inference_default_is_unchanged(qtbot):
     win._view_settings.refresh_display_options_menu_entries()
 
     assert get_binary_inference_min_bytes() == BINARY_INFERENCE_MIN_BYTES
+
+
+# ── live refresh ─────────────────────────────────────────────────────────
+
+
+def test_index_base_change_refreshes_every_open_tab(qtbot):
+    win = _window(qtbot)
+    tabs = [
+        _add_tab(win, qtbot, {"a": [10, 20]}),
+        _add_tab(win, qtbot, {"b": [30, 40]}),
+    ]
+    histories: list[list[tuple[int, ...]]] = []
+    expanded = []
+    for tab in tabs:
+        leaf = tab.view_controller.index_from_path((0, 0))
+        parent = tab.view_controller.index_from_path((0,))
+        tab.view.setCurrentIndex(tab.view_controller.source_to_view(leaf))
+        tab.view.expand(tab.view_controller.source_to_view(parent))
+        tab.navigation.record_current_path()
+        histories.append([entry.path for entry in tab.navigation.history.entries])
+        expanded.append(tab.view.isExpanded(tab.view_controller.source_to_view(parent)))
+
+    win._view_settings.array_index_actions[0].trigger()
+
+    for position, tab in enumerate(tabs):
+        leaf = tab.view_controller.index_from_path((0, 0))
+        parent = tab.view_controller.index_from_path((0,))
+        assert tab.model.data(leaf.siblingAtColumn(0)) == "#0"
+        assert tab.navigation.current_path() == (0, 0)
+        assert [entry.path for entry in tab.navigation.history.entries] == histories[position]
+        assert tab.view.isExpanded(tab.view_controller.source_to_view(parent)) == expanded[position]
+        assert tab.view_state.navbar.item_labels()[-1] == "[0]"
+
+
+def test_navigation_limit_change_rebuilds_every_navbar(qtbot, monkeypatch):
+    win = _window(qtbot)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tabs = [_add_tab(win, qtbot, data), _add_tab(win, qtbot, data)]
+    for tab in tabs:
+        leaf = tab.view_controller.index_from_path(tuple([0] * 6))
+        tab.view.setCurrentIndex(tab.view_controller.source_to_view(leaf))
+
+    monkeypatch.setattr("app.view_settings.QInputDialog.getInt", lambda *_a, **_k: (3, True))
+    win._view_settings.max_navbar_action.trigger()
+
+    assert get_max_navbar_items() == 3
+    for tab in tabs:
+        assert len(tab.view_state.navbar._hidden_items) == 4
+
+
+def test_base64_minimum_applies_to_next_inference_without_reload(qtbot, monkeypatch):
+    encoded = base64.b64encode(bytes((index * 137 + 29) % 256 for index in range(150))).decode("ascii")
+    assert parse_json_type(encoded) is JsonType.BYTES
+
+    win = _window(qtbot)
+    tab = _add_tab(win, qtbot, {"blob": encoded})
+    model = tab.model
+    root_item = tab.model.root_item
+
+    monkeypatch.setattr("app.view_settings.QInputDialog.getInt", lambda *_a, **_k: (201, True))
+    win._view_settings.base64_min_action.trigger()
+
+    assert get_binary_inference_min_bytes() == 201
+    assert tab.model is model
+    assert tab.model.root_item is root_item
+    assert parse_json_type(encoded) is JsonType.STRING

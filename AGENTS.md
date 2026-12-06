@@ -205,7 +205,7 @@ Run a single check in isolation with `make check-tree-isolation` / `make check-e
 - `QT_QPA_PLATFORM=offscreen` is required for pytest.
 - Focused tests while developing, full gate before the commit.
 - Every bug fix and plan checkpoint gets a regression test.
-- The full suite is **2294 tests**, all passing on Python 3.14. This is the single
+- The full suite is **2366 tests**, all passing on Python 3.14. This is the single
   canonical statement of the count — every other file points here rather than
   repeating it. **A different count means something is miscollected — investigate
   before trusting a green run.**
