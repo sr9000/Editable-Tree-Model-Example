@@ -94,7 +94,9 @@ tab.
   rather than greyed; **Expand / Collapse Recursively** scopes to
   the selected subtree (or the whole document when the root is
   selected). A **Subtype** submenu after the Paste group offers the
-  same derived targets as `Alt+T`.
+  same derived targets as `Alt+T`. **Copy Selector** copies the
+  canonical zero-based selector (`$`, `.key`, `["odd key"]`, `[0]`),
+  one per line for a multi-row selection.
 - Undo/redo and a **History** dialog powered by Qt's `QUndoStack`.
 
 ### Tabs and files

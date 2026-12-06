@@ -6,11 +6,12 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QFont
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
 from state.display_preferences import MIN_MAX_NAVBAR_ITEMS, get_array_index_base, get_max_navbar_items
 from tree.codecs.bytes_codec import decode_detected
 from tree.item import JsonTreeItem
+from tree.selector import selector_for_item
 from tree.types import TEXT_FAMILY, JsonType, is_binary
 from units import counts, format_bytes
 
@@ -286,6 +287,12 @@ class NavBar(QWidget):
         child.setEnabled(path is not None and navigation.segment_has_children(path))
         child.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("child", p))
         menu.addAction(child)
+        menu.addSeparator()
+
+        copy_selector = QAction("Copy Selector", menu)
+        copy_selector.setEnabled(path is not None)
+        copy_selector.triggered.connect(lambda _checked=False, p=path: self.actionRequested.emit("copy_selector", p))
+        menu.addAction(copy_selector)
         return menu
 
     def _show_item_menu(self, item: NavBarItem, global_position) -> None:
@@ -332,6 +339,10 @@ class NavBar(QWidget):
             navigation.go_to_segment_sibling_picker(path)
         elif action == "child":
             navigation.go_to_segment_child(path)
+        elif action == "copy_selector":
+            index = self._tab.view_controller.index_from_path(path)
+            if index.isValid():
+                QApplication.clipboard().setText(selector_for_item(self._tab.model.get_item(index)))
 
 
 def _elide(text: str, limit: int) -> str:

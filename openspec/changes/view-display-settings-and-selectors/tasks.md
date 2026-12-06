@@ -24,16 +24,16 @@
 ## 3. Navigation limit and nested overflow menus
 
 - [x] 3.1 Replace the fixed trailing count in `documents/widgets/navbar.py` with `get_max_navbar_items()` while keeping the first two items, the trailing `N - 2`, and the always-visible active item; verify default-7 and custom-limit cases in `tests/test_tree_navigation_widgets.py`.
-- [ ] 3.2 Change `_make_overflow_button()` so each hidden item is a nested submenu built by `build_item_menu()` instead of a flat jump action; verify hidden items expose Go To This Node, Prev, Next, Sibling, Child and Copy Selector.
+- [x] 3.2 Change `_make_overflow_button()` so each hidden item is a nested submenu built by `build_item_menu()` instead of a flat jump action; verify hidden items expose Go To This Node, Prev, Next, Sibling, Child and Copy Selector.
 - [x] 3.3 Verify the minimum of `3` and the active-item exception; add regression tests for a limit below the minimum and for an active item in the hidden middle.
 - [x] 3.4 Document `Max navigation items` and the nested overflow behaviour in `README.md`.
 
 ## 4. Copy Selector
 
-- [ ] 4.1 Add `tree/selector.py` with a pure `selector_for_item()` helper producing `$`, `.identifier`, `["escaped"]` and zero-based `[index]` steps; verify with new `tests/test_selector.py` cases for root, nesting, odd names and escaping.
-- [ ] 4.2 Add `Copy Selector` to the tree context menu, copying one selector per line for a multi-row selection; verify with `tests/test_context_menu_visibility.py` or a new focused context-menu selector test.
-- [ ] 4.3 Add `Copy Selector` to `NavBar.build_item_menu()` and its action dispatch, including hidden items; verify visible, hidden, root and no-path cases.
-- [ ] 4.4 Confirm the navbar still exposes no Copy Path and that selector copy is not disabled by the filter; add regression assertions to the navbar tests.
+- [x] 4.1 Add `tree/selector.py` with a pure `selector_for_item()` helper producing `$`, `.identifier`, `["escaped"]` and zero-based `[index]` steps; verify with new `tests/test_selector.py` cases for root, nesting, odd names and escaping.
+- [x] 4.2 Add `Copy Selector` to the tree context menu, copying one selector per line for a multi-row selection; verify with `tests/test_context_menu_visibility.py` or a new focused context-menu selector test.
+- [x] 4.3 Add `Copy Selector` to `NavBar.build_item_menu()` and its action dispatch, including hidden items; verify visible, hidden, root and no-path cases.
+- [x] 4.4 Confirm the navbar still exposes no Copy Path and that selector copy is not disabled by the filter; add regression assertions to the navbar tests.
 
 ## 5. Live refresh and integration
 

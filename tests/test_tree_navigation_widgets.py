@@ -8,6 +8,7 @@ from documents.controllers import navigation as navigation_module
 from documents.tab import JsonTab
 from documents.widgets.child_picker import ArrayChildPickerDialog, ObjectChildPickerDialog
 from state.display_preferences import get_max_navbar_items, set_array_index_base, set_max_navbar_items
+from tree.selector import selector_for_item
 
 
 def _make_tab(qtbot, data, *, show_root: bool = True, statuses=None):
@@ -161,6 +162,58 @@ def test_navbar_overflow_item_is_a_nested_action_menu(qtbot):
     assert submenus[0].actions()[0].isEnabled()
 
 
+def test_navbar_copy_selector_on_visible_and_root_items(qtbot):
+    tab = _make_tab(qtbot, {"a": {"b": 1}})
+    _select(tab, 0, 0)
+
+    navbar = tab.view_state.navbar
+    visible_menu = navbar.build_item_menu(navbar.items[1])
+    texts = [action.text() for action in visible_menu.actions()]
+    assert "Copy Selector" in texts
+    assert "Copy Path" not in texts
+
+    copy_action = next(action for action in visible_menu.actions() if action.text() == "Copy Selector")
+    assert copy_action.isEnabled()
+    copy_action.trigger()
+    assert QApplication.clipboard().text() == "$.a"
+
+    root_menu = navbar.build_item_menu(navbar.items[0])
+    root_copy = next(action for action in root_menu.actions() if action.text() == "Copy Selector")
+    root_copy.trigger()
+    assert QApplication.clipboard().text() == "$"
+
+
+def test_navbar_copy_selector_on_hidden_item(qtbot):
+    set_max_navbar_items(4)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    hidden_item = navbar._hidden_items[0]
+    button = navbar._make_overflow_button(navbar._hidden_items)
+    first_submenu = button.menu().actions()[0].menu()
+    copy_action = next(action for action in first_submenu.actions() if action.text() == "Copy Selector")
+    assert copy_action.isEnabled()
+    copy_action.trigger()
+
+    index = tab.view_controller.index_from_path(hidden_item.path)
+    expected = selector_for_item(tab.model.get_item(index))
+    assert QApplication.clipboard().text() == expected
+
+
+def test_navbar_copy_selector_disabled_without_a_path(qtbot):
+    tab = _make_tab(qtbot, {"a": 1}, show_root=False)
+    _select(tab, 0)
+
+    navbar = tab.view_state.navbar
+    menu = navbar.build_item_menu(navbar.items[0])
+    copy_action = next(action for action in menu.actions() if action.text() == "Copy Selector")
+    assert not copy_action.isEnabled()
+
+
 def test_navbar_keeps_active_item_visible_when_capped(qtbot):
     data = "leaf"
     for index in reversed(range(12)):
@@ -208,6 +261,8 @@ def test_navbar_menu_lists_parent_node_actions(qtbot):
         "Go To Sibling",
         "",
         "Go To Child",
+        "",
+        "Copy Selector",
     ]
     assert all(action.text() != "Copy Path" for action in menu.actions())
     assert menu.actions()[2].isEnabled() is False
@@ -241,8 +296,8 @@ def test_navbar_menu_disables_child_for_scalars(qtbot):
 
     navbar = tab.view_state.navbar
     menu = navbar.build_item_menu(navbar.items[-1])
-    assert menu.actions()[-1].text() == "Go To Child"
-    assert menu.actions()[-1].isEnabled() is False
+    child = next(action for action in menu.actions() if action.text() == "Go To Child")
+    assert not child.isEnabled()
 
 
 def test_object_child_picker_filters_and_returns_selection(qtbot):

@@ -2,10 +2,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QTimer
 from PySide6.QtGui import QKeySequence
-from PySide6.QtWidgets import QComboBox, QFileDialog, QMenu, QMessageBox, QTreeView
+from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog, QMenu, QMessageBox, QTreeView
 
 from state.edit_limits import get_attach_file_warning_limit_bytes
 from tree.codecs.bytes_codec import decode_detected, detect_binary_facets, encode_bytes
+from tree.selector import selector_for_item
 from tree.types import BinaryContent, BinaryEncoding, BinaryFacets, JsonType, is_binary
 from tree_actions._tab_lookup import find_owning_tab
 from tree_actions.clipboard import copy_selection, copy_selection_value_only, copy_selection_with_name
@@ -74,6 +75,23 @@ def _add_display_only(
     act.setEnabled(enabled)
     act.triggered.connect(slot)
     return act
+
+
+def _copy_selected_selectors(tree_view: QTreeView) -> None:
+    source_model, _proxy = _resolve_model(tree_view)
+    if source_model is None:
+        return
+    rows = sorted(
+        (index for index in selected_source_rows(tree_view) if index.isValid()),
+        key=_index_path,
+    )
+    selectors: list[str] = []
+    for row in rows:
+        item = source_model.get_item(_row0(source_model, row))
+        if item is not None:
+            selectors.append(selector_for_item(item))
+    if selectors:
+        QApplication.clipboard().setText("\n".join(selectors))
 
 
 def _find_enter_edit_target(host) -> object | None:
@@ -481,6 +499,12 @@ def show_context_menu(tree_view: QTreeView, position: QPoint, *, execute: bool =
         copy_slot = lambda: copy_selection(tree_view)
 
     _add(context_menu, "Copy", copy_slot, enabled=has_selection, shortcut="Ctrl+C")
+    _add(
+        context_menu,
+        "Copy Selector",
+        lambda: _copy_selected_selectors(tree_view),
+        enabled=has_selection,
+    )
     _add(
         context_menu,
         "Go To",

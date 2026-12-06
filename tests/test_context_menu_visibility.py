@@ -18,6 +18,13 @@ def _set_current_source_row(tab: JsonTab, source_index: QModelIndex) -> None:
     sm.setCurrentIndex(view_index, QItemSelectionModel.SelectionFlag.NoUpdate)
 
 
+def _find_action(menu: QMenu, text: str):
+    for action in menu.actions():
+        if action.text() == text:
+            return action
+    return None
+
+
 def _collect_labels(menu: QMenu) -> set[str]:
     labels: set[str] = set()
     for action in menu.actions():
@@ -40,6 +47,7 @@ def test_context_menu_hides_inactive_actions_without_selection(qtbot):
     labels = _collect_labels(menu)
 
     assert "Copy" not in labels
+    assert "Copy Selector" not in labels
     assert "Cut" not in labels
     assert "Delete" not in labels
     assert "Move Up" not in labels
@@ -94,3 +102,71 @@ def test_recursive_expand_collapse_scope_to_selected_subtree(qtbot):
 
     assert not tab.view.isExpanded(tab.view_controller.source_to_view(a_row))
     assert tab.view.isExpanded(tab.view_controller.source_to_view(b_row))
+
+
+def _menu_at(tab: JsonTab, source_index: QModelIndex) -> QMenu:
+    position = tab.view.visualRect(tab.view_controller.source_to_view(source_index)).center()
+    menu = show_context_menu(tab.view, position, execute=False)
+    assert menu is not None
+    return menu
+
+
+def test_copy_selector_copies_one_row(qtbot):
+    tab = JsonTab(lambda *_: None, data={"a": [10, {"b": 2}]}, show_root=True)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.view.expandAll()
+    QApplication.processEvents()
+
+    root = tab.model.index(0, 0, QModelIndex())
+    first = tab.model.index(0, 0, tab.model.index(0, 0, root))
+    _set_current_source_row(tab, first)
+
+    action = _find_action(_menu_at(tab, first), "Copy Selector")
+    assert action is not None
+    assert action.isEnabled()
+    action.trigger()
+    assert QApplication.clipboard().text() == "$.a[0]"
+
+
+def test_copy_selector_copies_multiple_rows_in_source_order(qtbot):
+    tab = JsonTab(lambda *_: None, data={"a": [10, 20]}, show_root=True)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.view.expandAll()
+    QApplication.processEvents()
+
+    root = tab.model.index(0, 0, QModelIndex())
+    a_row = tab.model.index(0, 0, root)
+    first = tab.model.index(0, 0, a_row)
+    second = tab.model.index(1, 0, a_row)
+
+    first_view = tab.view_controller.source_to_view(first)
+    second_view = tab.view_controller.source_to_view(second)
+    sm = tab.view.selectionModel()
+    sm.select(first_view, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
+    sm.select(second_view, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+    sm.setCurrentIndex(first_view, QItemSelectionModel.SelectionFlag.NoUpdate)
+
+    action = _find_action(_menu_at(tab, first), "Copy Selector")
+    assert action is not None
+    action.trigger()
+    assert QApplication.clipboard().text() == "$.a[0]\n$.a[1]"
+
+
+def test_copy_selector_stays_available_while_filtering(qtbot):
+    tab = JsonTab(lambda *_: None, data={"a": ["needle", "other"]}, show_root=True)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.view.expandAll()
+    tab.view_controller.search_edit.setText("needle")
+    qtbot.wait(350)
+
+    first = tab.view_controller.index_from_path((0, 0))
+    _set_current_source_row(tab, first)
+
+    action = _find_action(_menu_at(tab, first), "Copy Selector")
+    assert action is not None
+    assert action.isEnabled()
+    action.trigger()
+    assert QApplication.clipboard().text() == "$.a[0]"
