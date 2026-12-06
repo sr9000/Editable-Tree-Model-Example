@@ -549,6 +549,13 @@ class JsonTabNavigationController:
             return False
         return self.select_path(path[:-1])
 
+    def go_to_sibling(self) -> bool:
+        """Pick a sibling of the current node from its parent."""
+        path = self.current_path()
+        if path is None or not path:
+            return False
+        return self.go_to_segment_sibling_picker(path)
+
     def go_first_sibling(self) -> bool:
         return self._go_parent_boundary(last=False)
 
@@ -830,6 +837,9 @@ class JsonTabNavigationController:
                 return True
             if key == Qt.Key.Key_Down:
                 self.go_to_child()
+                return True
+            if key == Qt.Key.Key_G:
+                self.go_to_sibling()
                 return True
             if key == Qt.Key.Key_Left:
                 self.history_back()

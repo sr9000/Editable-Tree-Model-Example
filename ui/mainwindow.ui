@@ -81,19 +81,21 @@
     <property name="title">
      <string>&amp;Navigation</string>
     </property>
+    <addaction name="navigationBackAction"/>
+    <addaction name="navigationForwardAction"/>
     <addaction name="navigationGoToSelectorAction"/>
+    <addaction name="separator"/>
     <addaction name="navigationGoToParentAction"/>
+    <addaction name="navigationGoToChildAction"/>
+    <addaction name="separator"/>
+    <addaction name="navigationGoToSiblingAction"/>
     <addaction name="navigationPreviousSiblingAction"/>
     <addaction name="navigationNextSiblingAction"/>
     <addaction name="navigationFirstSiblingAction"/>
     <addaction name="navigationLastSiblingAction"/>
-    <addaction name="navigationGoToChildAction"/>
     <addaction name="separator"/>
     <addaction name="navigationUpTenRowsAction"/>
     <addaction name="navigationDownTenRowsAction"/>
-    <addaction name="separator"/>
-    <addaction name="navigationBackAction"/>
-    <addaction name="navigationForwardAction"/>
    </widget>
    <widget class="QMenu" name="viewMenu">
     <property name="title">
@@ -232,6 +234,11 @@
   <action name="navigationGoToChildAction">
    <property name="text">
     <string>Go to &amp;Child&#9;Alt+Down</string>
+   </property>
+  </action>
+  <action name="navigationGoToSiblingAction">
+   <property name="text">
+    <string>Go to &amp;Sibling&#9;Alt+G</string>
    </property>
   </action>
   <action name="navigationUpTenRowsAction">

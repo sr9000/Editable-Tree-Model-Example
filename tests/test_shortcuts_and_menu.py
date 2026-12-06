@@ -244,3 +244,78 @@ def test_go_to_selector_action_is_window_scoped_and_tab_gated(qtbot, monkeypatch
         win.close()
         win.deleteLater()
         QApplication.processEvents()
+
+
+def test_navigation_menu_groups_actions_in_scope_order(qtbot):
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    try:
+        tab = win._add_tab(data={"a": 1, "b": 2}, file_path=None)
+        assert tab is not None
+        win.update_actions()
+
+        entries = win.navigationMenu.actions()
+        labels = [action.text().split("\t")[0].replace("&", "") for action in entries if not action.isSeparator()]
+        assert labels == [
+            "Back",
+            "Forward",
+            "Go to Selector…",
+            "Go to Parent",
+            "Go to Child",
+            "Go to Sibling",
+            "Previous Sibling",
+            "Next Sibling",
+            "First Sibling",
+            "Last Sibling",
+            "Up 10 Rows",
+            "Down 10 Rows",
+        ]
+        assert [index for index, action in enumerate(entries) if action.isSeparator()] == [3, 6, 12]
+
+        assert win.navigationGoToSiblingAction.shortcut().toString() == ""
+        sibling_text = win.navigationGoToSiblingAction.text()
+        assert "\tAlt+G" in sibling_text
+        assert "Alt+G" not in sibling_text.split("\t")[0]
+    finally:
+        for i in range(win.tabWidget.count()):
+            maybe_tab = win.tabWidget.widget(i)
+            if isinstance(maybe_tab, JsonTab):
+                maybe_tab.undo_stack.setClean()
+        win.close()
+        win.deleteLater()
+        QApplication.processEvents()
+
+
+def test_go_to_sibling_action_follows_structural_availability(qtbot, monkeypatch):
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    try:
+        win.update_actions()
+        assert not win.navigationGoToSiblingAction.isEnabled()
+
+        tab = win._add_tab(data={"a": 1, "b": 2}, file_path=None)
+        assert tab is not None
+        win.update_actions()
+        assert win.navigationGoToSiblingAction.isEnabled()
+
+        triggered: list[bool] = []
+        monkeypatch.setattr(
+            tab.navigation,
+            "go_to_sibling",
+            lambda: triggered.append(True) or True,
+        )
+        win.navigationGoToSiblingAction.trigger()
+        assert triggered == [True]
+
+        tab.search_edit.setText("a")
+        tab.view_controller.apply_filter()
+        win.update_actions()
+        assert not win.navigationGoToSiblingAction.isEnabled()
+    finally:
+        for i in range(win.tabWidget.count()):
+            maybe_tab = win.tabWidget.widget(i)
+            if isinstance(maybe_tab, JsonTab):
+                maybe_tab.undo_stack.setClean()
+        win.close()
+        win.deleteLater()
+        QApplication.processEvents()

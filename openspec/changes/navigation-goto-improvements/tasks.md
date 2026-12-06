@@ -19,16 +19,16 @@
 
 ## 4. Go to Sibling and menu structure
 
-- [ ] 4.1 Add `go_to_sibling()` to `documents/controllers/navigation.py`, delegating to `go_to_segment_sibling_picker(current_path())` and doing nothing for the root path; add object, array-base and root cases to `tests/test_tree_navigation.py`. Verify with the targeted pytest command.
-- [ ] 4.2 Bind `Alt+G` in `handle_navigation_keys` in `documents/controllers/navigation.py` and test that it opens the sibling picker while the inline editor suppresses it. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_tree_navigation.py tests/test_tree_navigation_widgets.py -q`.
-- [ ] 4.3 Replace the Navigation submenu in `tree_actions/context_menu.py` with the row-local set and order — Go to Parent, Go to Child, Go to Sibling, Previous, Next, First, Last — removing Up 10 Rows, Down 10 Rows, Back and Forward. Add context-menu tests covering the order, the Go to Sibling picker and the absence of the removed actions. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_tree_navigation_widgets.py tests/test_context_menu_visibility.py -q`.
-- [ ] 4.4 Add `navigationGoToSiblingAction` to `ui/mainwindow.py` with `Alt+G` shown as text only, wire it to `go_to_sibling`, and reorder the Navigation menu into Back/Forward/Go to Selector, Parent/Child, Sibling/Previous/Next/First/Last, Up 10/Down 10. Add window tests for presence, order, shortcut labels and enablement. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_shortcuts_and_menu.py tests/test_view_settings_menu.py -q`.
-- [ ] 4.5 Update the navigation section of `README.md` for `Alt+G`, the revised menu scopes and the removed context-menu entries; verify the documented labels match the built menus.
+- [x] 4.1 Add `go_to_sibling()` to `documents/controllers/navigation.py`, delegating to `go_to_segment_sibling_picker(current_path())` and doing nothing for the root path; add object, array-base and root cases to `tests/test_tree_navigation.py`. Verify with the targeted pytest command.
+- [x] 4.2 Bind `Alt+G` in `handle_navigation_keys` in `documents/controllers/navigation.py` and test that it opens the sibling picker while the inline editor suppresses it. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_tree_navigation.py tests/test_tree_navigation_widgets.py -q`.
+- [x] 4.3 Replace the Navigation submenu in `tree_actions/context_menu.py` with the row-local set and order — Go to Parent, Go to Child, Go to Sibling, Previous, Next, First, Last — removing Up 10 Rows, Down 10 Rows, Back and Forward. Add context-menu tests covering the order, the Go to Sibling picker and the absence of the removed actions. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_tree_navigation_widgets.py tests/test_context_menu_visibility.py -q`.
+- [x] 4.4 Add `navigationGoToSiblingAction` to `ui/mainwindow.py` with `Alt+G` shown as text only, wire it to `go_to_sibling`, and reorder the Navigation menu into Back/Forward/Go to Selector, Parent/Child, Sibling/Previous/Next/First/Last, Up 10/Down 10. Add window tests for presence, order, shortcut labels and enablement. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_shortcuts_and_menu.py tests/test_view_settings_menu.py -q`.
+- [x] 4.5 Update the navigation section of `README.md` for `Alt+G`, the revised menu scopes and the removed context-menu entries; verify the documented labels match the built menus.
 
 ## 5. Integration verification
 
-- [ ] 5.1 Run the navigation, selector, context-menu and menu test modules together and confirm no cross-feature regressions.
-- [ ] 5.2 Run `timeout 1200 make gate` and confirm lint, reflection/isolation checks and the full test suite pass.
+- [x] 5.1 Run the navigation, selector, context-menu and menu test modules together and confirm no cross-feature regressions.
+- [x] 5.2 Run `timeout 1200 make gate` and confirm lint, reflection/isolation checks and the full test suite pass.
 
 ## Workflow follow-up
 

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QAbstractItemView, QApplication
 from documents.controllers import navigation as navigation_module
 from documents.controllers.navigation_paths import KeyStep
 from documents.tab import JsonTab
+from state.display_preferences import set_array_index_base
 
 
 def _make_tab(qtbot, data, *, show_root: bool = True, statuses=None, read_only=False):
@@ -562,3 +563,91 @@ def test_prompt_go_to_selector_cancel_does_nothing(qtbot, monkeypatch):
 
     assert tab.navigation.prompt_go_to_selector() is False
     assert _path(tab) == (0,)
+
+
+def test_go_to_sibling_opens_the_parent_picker_for_objects(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2, "c": 3})
+    _select(tab, 0)
+    captured: dict[str, object] = {}
+
+    def _prompt(parent, names, initial_selection=None):
+        captured["names"] = list(names)
+        captured["initial"] = initial_selection
+        return "b"
+
+    monkeypatch.setattr(navigation_module, "prompt_child_name", _prompt)
+
+    assert tab.navigation.go_to_sibling()
+    assert captured == {"names": ["a", "b", "c"], "initial": "a"}
+    assert _path(tab) == (1,)
+
+
+def test_go_to_sibling_array_picker_uses_the_display_base(qtbot, monkeypatch):
+    set_array_index_base(1)
+    tab = _make_tab(qtbot, {"arr": [10, 20, 30]})
+    _select(tab, 0, 1)
+    captured: dict[str, object] = {}
+
+    def _prompt(parent, count, label_for_index=None, initial_index=None, index_base=0):
+        captured["count"] = count
+        captured["initial"] = initial_index
+        captured["base"] = index_base
+        captured["label"] = label_for_index(1) if label_for_index is not None else None
+        return 2
+
+    monkeypatch.setattr(navigation_module, "prompt_child_index", _prompt)
+
+    assert tab.navigation.go_to_sibling()
+    assert captured["count"] == 3
+    assert captured["initial"] == 1
+    assert captured["base"] == 1
+    assert str(captured["label"]).startswith("[2]")
+    assert _path(tab) == (0, 2)
+
+
+def test_go_to_sibling_at_the_root_does_nothing(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2})
+    _select(tab)
+    called: list[bool] = []
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda *args, **kwargs: called.append(True),
+    )
+
+    assert tab.navigation.go_to_sibling() is False
+    assert _path(tab) == ()
+    assert called == []
+
+
+def test_alt_g_opens_the_sibling_picker(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2, "c": 3})
+    _select(tab, 0)
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda parent, names, initial_selection=None: "c",
+    )
+
+    assert _press(tab, Qt.Key.Key_G, Qt.KeyboardModifier.AltModifier)
+    assert _path(tab) == (2,)
+
+
+def test_alt_g_is_inactive_while_inline_editing(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, {"a": {"x": 1}, "b": 2})
+    _select(tab, 0)
+    called: list[bool] = []
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda *args, **kwargs: called.append(True),
+    )
+    type_index = tab.view.currentIndex().siblingAtColumn(1)
+    tab.view.setCurrentIndex(type_index)
+    tab.view.edit(type_index)
+    QApplication.processEvents()
+    assert tab.view.state() == QAbstractItemView.State.EditingState
+
+    event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_G, Qt.KeyboardModifier.AltModifier)
+    assert tab.navigation.handle_event_filter(tab.view.viewport(), event) is False
+    assert called == []

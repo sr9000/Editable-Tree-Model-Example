@@ -29,6 +29,7 @@ def setup_connections(window):
     window.rowMoveOutUpAction.triggered.connect(window.move_row_out_up)
     window.rowMoveOutDownAction.triggered.connect(window.move_row_out_down)
 
+    window.navigationGoToSiblingAction.triggered.connect(window.navigate_to_sibling)
     window.navigationGoToParentAction.triggered.connect(window.navigate_to_parent)
     window.navigationPreviousSiblingAction.triggered.connect(window.navigate_previous_sibling)
     window.navigationNextSiblingAction.triggered.connect(window.navigate_next_sibling)
@@ -95,6 +96,7 @@ def update_actions(window):
     window.navigationFirstSiblingAction.setEnabled(structural_navigation)
     window.navigationLastSiblingAction.setEnabled(structural_navigation)
     window.navigationGoToChildAction.setEnabled(structural_navigation)
+    window.navigationGoToSiblingAction.setEnabled(structural_navigation)
     window.navigationGoToSelectorAction.setEnabled(has_tab)
     window.navigationUpTenRowsAction.setEnabled(has_valid_index)
     window.navigationDownTenRowsAction.setEnabled(has_valid_index)
