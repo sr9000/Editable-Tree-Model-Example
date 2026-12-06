@@ -31,6 +31,7 @@ from app.schema_tab_pool import SchemaTabPool
 from app.tab_lifecycle import TabLifecyclePresenter
 from app.theme_controller import ThemeController
 from app.validation_presenter import DockValidationPresenter
+from app.view_settings import ViewSettingsPresenter
 from documents.composition.marker import JsonTabWidgetMarker
 from documents.seams.document_protocol import Document
 from settings import APPLICATION_ID, WINDOW_DEFAULT_SIZE
@@ -86,10 +87,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         super().__init__(parent)
         self.setupUi(self)
         self.setAcceptDrops(True)
-        self._status_breadcrumb_stack = QStackedWidget(self)
-        self._status_breadcrumb_stack.setObjectName("statusBreadcrumbStack")
-        self._status_breadcrumb_stack.setFrameShape(QFrame.Shape.NoFrame)
-        self.statusBar.addWidget(self._status_breadcrumb_stack, 1)
+        self._status_navbar_stack = QStackedWidget(self)
+        self._status_navbar_stack.setObjectName("statusNavBarStack")
+        self._status_navbar_stack.setFrameShape(QFrame.Shape.NoFrame)
+        self.statusBar.addWidget(self._status_navbar_stack, 1)
         self._history_dialog: QDialog | None = None
         self._history_view: QUndoView | None = None
         self._bound_undo_tab: Document | None = None
@@ -134,6 +135,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.fileMenu.insertAction(self.appExitAction, self.fileCloseTabAction)
         self.fileMenu.insertAction(self.appExitAction, self.fileReopenTabAction)
         self._app_settings = AppSettingsPresenter(self)
+        self._view_settings = ViewSettingsPresenter(self)
         refresh_recent_menu(self)
         self._dock_validation = DockValidationPresenter(self)
         self._setup_switch_case_actions_menu()
@@ -274,6 +276,10 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             if isinstance(widget, JsonTabWidgetMarker):
                 tabs.append(widget)
         return tabs
+
+    def _apply_display_preferences(self) -> None:
+        for tab in self._theme_tabs():
+            tab.refresh_display_preferences()
 
     def _on_theme_applied(self, theme, icon_provider) -> None:
         self._theme = theme

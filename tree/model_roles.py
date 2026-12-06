@@ -48,9 +48,12 @@ def edit_role_value(item, column: int, is_root_item: bool) -> Any:
     return item.data(column)
 
 
-def display_role_value(item, column: int, is_root_item: bool) -> str:
+def display_role_value(item, column: int, is_root_item: bool, array_index_base: int = 1) -> str:
     if is_root_item and column == 0:
         return "<root>"
+
+    if column == 0 and item.parent_item is not None and item.parent_item.json_type is JsonType.ARRAY:
+        return f"#{item.row() + array_index_base}"
 
     if column == 2:
         return format_value(item.value, item.json_type, item=item, show_preview=True).text

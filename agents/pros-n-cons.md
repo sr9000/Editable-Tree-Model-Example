@@ -120,8 +120,8 @@ editors isolation, and tree isolation) → tests._
   `Ctrl+Alt+Up/Down` promote-out.
 - **Large-tree navigation** — `Ctrl+Up/Down` sibling walk, `Alt+Up/Down` parent
   and child pickers, `Alt+Left/Right` history, `Ctrl+Shift+Home/End` first/last
-  sibling, `Ctrl+Shift+PgUp/PgDn` ten-row jumps, and a status-bar parent-nodes
-  line with path-preserving compare jumps and a `Ctrl+Alt+Left/Right` keyboard
+  sibling, `Ctrl+Shift+PgUp/PgDn` ten-row jumps, and a status-bar navbar
+  with path-preserving compare jumps and a `Ctrl+Alt+Left/Right` keyboard
   parent mode. Structural jumps pause while the filter is active.
 - **Keyboard type access** — `t` opens the eight basic types; `Shift+T` opens the
   full selector, including specialized text, datetime, binary and RGB families;
@@ -135,7 +135,7 @@ editors isolation, and tree isolation) → tests._
   preservation.
 - **Type-aware presentation** — PERCENT `50%`, BYTES `<24 byte>`, mpq exact
   decimal, 80-char elision, container preview when collapsed, 4 KB tooltips,
-  type/size hint in the status-bar parent-nodes line. Quiet defaults (null,
+  type/size hint in the status-bar navbar. Quiet defaults (null,
   empty text/containers, zero, false) use the null style; round floats mute only
   `.0`, and datetimes mute the redundant offset or midnight span.
 - **Per-file persisted view state** — column widths, expansion, selection, font

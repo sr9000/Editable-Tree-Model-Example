@@ -25,6 +25,20 @@ def test_tree_filter_proxy_keeps_ancestors_of_matching_leaf():
     assert proxy.data(match_leaf) == "#2"
 
 
+def test_filter_display_uses_configured_index_base():
+    model = JsonTreeModel({"foo": {"bar": [1, "needle"]}, "other": "x"})
+    model.set_array_index_base(0)
+    proxy = TreeFilterProxy()
+    proxy.setSourceModel(model)
+
+    proxy.set_filter_text("needle")
+
+    foo = proxy.index(0, 0, QModelIndex())
+    bar = proxy.index(0, 0, foo)
+    match_leaf = proxy.index(0, 0, bar)
+    assert proxy.data(match_leaf) == "#1"
+
+
 def test_json_tab_filter_is_debounced(qtbot):
     tab = JsonTab(lambda *_: None, data={"alpha": "one", "beta": "two"})
     qtbot.addWidget(tab)

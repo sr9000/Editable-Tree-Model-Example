@@ -19,6 +19,7 @@ from documents.states.editing_controller import EditingController
 from documents.states.io_controller import IoController
 from documents.states.view_state import ViewState
 from state.affix_mru import AffixMRU
+from state.display_preferences import get_array_index_base
 from themes.icon_provider import IconProvider
 from themes.spec import ThemeSpec
 from tree.item import JsonTreeItem
@@ -196,6 +197,21 @@ class JsonTab(QWidget, JsonTabWidgetMarker):
 
     def refresh_actions(self) -> None:
         self._host.refresh_actions()
+
+    def refresh_display_preferences(self) -> None:
+        """Re-apply the global display base and rebuild this tab's navbar."""
+        model = self._editing.model
+        if model is None:
+            return
+        model.set_array_index_base(get_array_index_base())
+        view = self.view
+        if view is not None:
+            view.viewport().update()
+        if self.navigation.filter_active:
+            self.view_controller.apply_filter()
+        navbar = self.view_state.navbar
+        if navbar is not None:
+            navbar.refresh_from_current()
 
     def show_status(self, message: str, timeout_ms: int = 3000) -> None:
         """Publish *message* via the injected host."""

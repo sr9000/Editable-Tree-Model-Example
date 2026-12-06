@@ -34,6 +34,17 @@ def test_array_name_column_shows_index_and_is_read_only():
     assert not model.setData(child_name, "renamed")
 
 
+def test_array_name_column_honours_zero_based_display_base():
+    model = JsonTreeModel({"arr": [1, 2]})
+    model.set_array_index_base(0)
+    arr_index = model.index(0, 0, QModelIndex())
+    first_name = model.index(0, 0, arr_index)
+    second_name = model.index(1, 0, arr_index)
+
+    assert model.data(first_name) == "#0"
+    assert model.data(second_name) == "#1"
+
+
 def test_type_change_sets_explicit_type_and_coerces_value():
     model = JsonTreeModel({"value": "42"})
     type_index = model.index(0, 1, QModelIndex())

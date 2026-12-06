@@ -24,6 +24,9 @@ def test_main_window_exposes_presenter(qtbot):
         assert win._app_settings.limits_menu is not None
         assert win._app_settings.limit_string_action is not None
         assert win._app_settings.secret_prefixes_action is not None
+        assert len(win._app_settings.limits_menu.actions()) == 4
+        assert all("Base64" not in action.text() for action in win._app_settings.limits_menu.actions())
+        assert win._view_settings.base64_min_action is not None
     finally:
         win.close()
         win.deleteLater()

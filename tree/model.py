@@ -44,6 +44,23 @@ class JsonTreeModel(QAbstractItemModel):
         self._drag_source_rows: list[QModelIndex] = []
         self._issue_index_provider: Callable[[tuple[int, ...]], str | None] | None = None
         self._read_only = False
+        self.array_index_base = 1
+
+    def set_array_index_base(self, base: int) -> None:
+        """Set the display base for array row names (0 or 1)."""
+        normalized = 1 if int(base) == 1 else 0
+        if normalized == self.array_index_base:
+            return
+        self.array_index_base = normalized
+        if self._attached_view is not None:
+            self._attached_view.viewport().update()
+        rows = self.rowCount()
+        if rows > 0:
+            self.dataChanged.emit(
+                self.index(0, 0),
+                self.index(rows - 1, self.columnCount() - 1),
+                [Qt.ItemDataRole.DisplayRole],
+            )
 
     def set_read_only(self, enabled: bool) -> None:
         self._read_only = bool(enabled)
@@ -205,7 +222,12 @@ class JsonTreeModel(QAbstractItemModel):
             return edit_role_value(item, index.column(), is_root_item=(item is self.root_item))
 
         if role == Qt.ItemDataRole.DisplayRole:
-            return display_role_value(item, index.column(), is_root_item=(item is self.root_item))
+            return display_role_value(
+                item,
+                index.column(),
+                is_root_item=(item is self.root_item),
+                array_index_base=self.array_index_base,
+            )
 
         if role == VALIDATION_SEVERITY_ROLE and self._issue_index_provider is not None:
             path = self._index_path(index)

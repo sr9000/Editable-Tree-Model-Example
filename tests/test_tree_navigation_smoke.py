@@ -28,26 +28,26 @@ def _visible_combos(tab: JsonTab) -> list[QComboBox]:
     return [combo for combo in tab.view.findChildren(QComboBox) if combo.parent() is tab.view.viewport()]
 
 
-def test_status_breadcrumb_stack_tracks_tabs(qtbot):
+def test_status_navbar_stack_tracks_tabs(qtbot):
     win = MainWindow(yaml_filename="")
     qtbot.addWidget(win)
     win.show()
     try:
         first = win._add_tab(data={"a": 1}, file_path="/tmp/opencode/first.json")
         second = win._add_tab(data={"b": 2}, file_path="/tmp/opencode/second.json")
-        stack = win._status_breadcrumb_stack
+        stack = win._status_navbar_stack
         QApplication.processEvents()
 
-        assert stack.currentWidget() is second.view_state.breadcrumb
+        assert stack.currentWidget() is second.view_state.navbar
         win.tabWidget.setCurrentIndex(win.tabWidget.indexOf(first))
         QApplication.processEvents()
-        assert stack.currentWidget() is first.view_state.breadcrumb
+        assert stack.currentWidget() is first.view_state.navbar
 
         first.undo_stack.setClean()
         win._tab_lifecycle.close_tab(win.tabWidget.indexOf(first))
         QApplication.processEvents()
-        assert stack.indexOf(first.view_state.breadcrumb) == -1
-        assert stack.currentWidget() is second.view_state.breadcrumb
+        assert stack.indexOf(first.view_state.navbar) == -1
+        assert stack.currentWidget() is second.view_state.navbar
     finally:
         for index in reversed(range(win.tabWidget.count())):
             tab = win.tabWidget.widget(index)
@@ -58,15 +58,15 @@ def test_status_breadcrumb_stack_tracks_tabs(qtbot):
         QApplication.processEvents()
 
 
-def test_status_message_temporarily_hides_breadcrumb_stack(qtbot):
+def test_status_message_temporarily_hides_navbar_stack(qtbot):
     win = MainWindow(yaml_filename="")
     qtbot.addWidget(win)
     win.show()
     try:
         tab = win._add_tab(data={"a": 1}, file_path="/tmp/opencode/hint.json")
-        stack = win._status_breadcrumb_stack
+        stack = win._status_navbar_stack
         QApplication.processEvents()
-        assert stack.currentWidget() is tab.view_state.breadcrumb
+        assert stack.currentWidget() is tab.view_state.navbar
         assert stack.isVisible()
 
         win.statusBar.showMessage("working", 5000)
@@ -96,7 +96,7 @@ def test_offscreen_navigation_structure_and_type_smoke(qtbot, monkeypatch):
         assert tab is not None
         tab.view.expandAll()
         QApplication.processEvents()
-        assert win._status_breadcrumb_stack.currentWidget() is tab.view_state.breadcrumb
+        assert win._status_navbar_stack.currentWidget() is tab.view_state.navbar
 
         # Sibling walk, parent, child picker.
         _select(tab, 1)
@@ -129,9 +129,9 @@ def test_offscreen_navigation_structure_and_type_smoke(qtbot, monkeypatch):
         assert tab.navigation.history_forward()
         assert _path(tab) == before_back
 
-        # Breadcrumb click and parent-nodes segment jump.
+        # Navbar click and parent-nodes segment jump.
         _select(tab, 0, 0)
-        tab.view_state.breadcrumb.pathActivated.emit((0,))
+        tab.view_state.navbar.pathActivated.emit((0,))
         QApplication.processEvents()
         assert _path(tab) == (0,)
         _select(tab, 0, 0)

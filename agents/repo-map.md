@@ -16,14 +16,14 @@ Model".
 
 | Domain              | Key Entry Points                                                                                                |
 |:--------------------|:----------------------------------------------------------------------------------------------------------------|
-| **App Shell**       | `main.py`, `app/main_window.py`                                                                                 |
+| **App Shell**       | `main.py`, `app/main_window.py`, `app/view_settings.py`                                                         |
 | **Document/Tab**    | `documents/tab.py` (JsonTab — thin facade / routing surface)                                                    |
 | **Tab Composition** | `documents/composition/` (bootstrap, setup, factory, dependencies, marker, demo_data)                           |
 | **Tab Controllers** | `documents/controllers/` (appearance, navigation + navigation_history, editability, validation, history, view, status, number_types) |
-| **Tab Widgets**     | `documents/widgets/` (parent-nodes bar, child pickers)                                                          |
+| **Tab Widgets**     | `documents/widgets/` (navbar, child pickers)                                                                    |
 | **Tab States**      | `documents/states/` (io_controller, view_state, editing_controller + editing/)                                  |
 | **Document Seams**  | `documents/seams/mutation_gateway.py`, `documents/seams/document_protocol.py`                                   |
-| **Tree Data Model** | `tree/model.py`, `tree/item.py`, `tree/filter_proxy.py`                                                         |
+| **Tree Data Model** | `tree/model.py`, `tree/item.py`, `tree/filter_proxy.py`, `tree/selector.py` (canonical selector)                |
 | **Type System**     | `tree/types.py` (Definitions), `tree/item_coercion.py` (Conversion)                                             |
 | **Value Subtypes**  | `tree/subtypes.py` (pure classifier), `tree/formatting/value_view.py` (text + muted spans)                      |
 | **Editor Widgets**  | `editors/factory.py` (dispatch), `editors/inline/`, `editors/windowed/`                                         |
@@ -32,7 +32,7 @@ Model".
 | **Structural Ops**  | `tree_actions/` (Clipboard, DnD, Move, Sort, Anchors); `tree_actions/subtypes.py` (target catalog)               |
 | **Validation**      | `validation/` (JSON-Schema), `app/validation_presenter.py`                                                      |
 | **Theming**         | `themes/`, `app/theme_controller.py`                                                                            |
-| **Persistence**     | `state/` (View state, settings), `io_formats/` (File I/O)                                                       |
+| **Persistence**     | `state/` (View state, display preferences, settings), `io_formats/` (File I/O)                                  |
 | **Generated UI**    | `ui/` (mainwindow, json_tab + .ui sources), `ui/dialogs/` (.ui-backed dialog schemas)                           |
 
 ## 3) Core Invariants & Repo Rules

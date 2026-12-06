@@ -39,12 +39,15 @@ def test_file_menu_limit_actions_persist_updates(qtbot, monkeypatch):
     win._app_settings.limit_multiline_action.trigger()
     win._app_settings.limit_binary_action.trigger()
     win._app_settings.limit_attach_action.trigger()
-    win._app_settings.limit_binary_min_bytes_action.trigger()
 
     assert get_string_edit_warning_limit_chars() == 111
     assert get_multiline_edit_warning_limit_chars() == 222
     assert get_binary_edit_warning_limit_bytes() == 333
     assert get_attach_file_warning_limit_bytes() == 444
+    assert get_binary_inference_min_bytes() == BINARY_INFERENCE_MIN_BYTES
+    assert all("Base64" not in action.text() for action in win._app_settings.limits_menu.actions())
+
+    win._view_settings.base64_min_action.trigger()
     assert get_binary_inference_min_bytes() == 555
 
 
@@ -63,7 +66,9 @@ def test_file_menu_limit_actions_restore_after_restart(qtbot):
     assert "2.00K" in first._app_settings.limit_multiline_action.text()
     assert "KiB" in first._app_settings.limit_binary_action.text()
     assert "KiB" in first._app_settings.limit_attach_action.text()
-    assert "4.89 KiB" in first._app_settings.limit_binary_min_bytes_action.text()
+    assert all("Base64" not in action.text() for action in first._app_settings.limits_menu.actions())
+    first._view_settings.refresh_display_options_menu_entries()
+    assert "4.89 KiB" in first._view_settings.base64_min_action.text()
     first.close()
     first.deleteLater()
 
@@ -74,7 +79,8 @@ def test_file_menu_limit_actions_restore_after_restart(qtbot):
     assert "2.00K" in second._app_settings.limit_multiline_action.text()
     assert "KiB" in second._app_settings.limit_binary_action.text()
     assert "KiB" in second._app_settings.limit_attach_action.text()
-    assert "4.89 KiB" in second._app_settings.limit_binary_min_bytes_action.text()
+    second._view_settings.refresh_display_options_menu_entries()
+    assert "4.89 KiB" in second._view_settings.base64_min_action.text()
 
 
 def test_binary_inference_min_bytes_default():

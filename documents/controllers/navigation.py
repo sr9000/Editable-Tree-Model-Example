@@ -19,6 +19,7 @@ from documents.controllers.navigation_paths import (
     step_for_child,
 )
 from documents.widgets.child_picker import prompt_child_index, prompt_child_name
+from state.display_preferences import get_array_index_base
 from tree.types import JsonType
 
 
@@ -90,10 +91,10 @@ class JsonTabNavigationController:
         view_state = self._tab.view_state
         if view_state is None:
             return
-        breadcrumb = view_state.breadcrumb
-        if breadcrumb is not None:
-            breadcrumb.set_active_depth(self._parent_mode_depth, rebuild=False)
-            breadcrumb.refresh_from_current()
+        navbar = view_state.navbar
+        if navbar is not None:
+            navbar.set_active_depth(self._parent_mode_depth, rebuild=False)
+            navbar.refresh_from_current()
 
     def on_view_clicked(self, _index: QModelIndex) -> None:
         self.finish_run()
@@ -269,9 +270,9 @@ class JsonTabNavigationController:
         view_state = self._tab.view_state
         if view_state is None:
             return
-        breadcrumb = view_state.breadcrumb
-        if breadcrumb is not None:
-            breadcrumb.set_active_depth(self._parent_mode_depth)
+        navbar = view_state.navbar
+        if navbar is not None:
+            navbar.set_active_depth(self._parent_mode_depth)
 
     def _reset_navigation_context(self) -> None:
         """Leave parent mode and forget any remembered comparison path."""
@@ -369,7 +370,7 @@ class JsonTabNavigationController:
             return None
         parent = item.parent_item
         if parent is not None and parent.json_type is JsonType.ARRAY:
-            return f"[{item.row()}]"
+            return f"[{item.row() + get_array_index_base()}]"
         return str(item.name)
 
     def segment_parent_path(self, path: tuple[int, ...]) -> tuple[int, ...] | None:
@@ -382,7 +383,7 @@ class JsonTabNavigationController:
             return False
         return item.child_count() > 0
 
-    def activate_breadcrumb_path(self, path: tuple[int, ...]) -> bool:
+    def activate_navbar_item(self, path: tuple[int, ...]) -> bool:
         """Go To This Node: select the segment and drop the child suffix."""
         if not self._structural_allowed():
             return False

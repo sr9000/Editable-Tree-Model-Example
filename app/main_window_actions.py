@@ -19,6 +19,7 @@ def setup_connections(window):
     window.actionsMenu.aboutToShow.connect(window.update_actions)
     window.navigationMenu.aboutToShow.connect(window.update_actions)
     window.viewMenu.aboutToShow.connect(window.update_actions)
+    window.viewMenu.aboutToShow.connect(window._view_settings.refresh_display_options_menu_entries)
     window.rowInsertAction.triggered.connect(window.insert_row_smart)
     window.rowInsertBeforeAction.triggered.connect(window.insert_row_before)
     window.rowInsertAfterAction.triggered.connect(window.insert_row_after)

@@ -94,7 +94,9 @@ tab.
   rather than greyed; **Expand / Collapse Recursively** scopes to
   the selected subtree (or the whole document when the root is
   selected). A **Subtype** submenu after the Paste group offers the
-  same derived targets as `Alt+T`.
+  same derived targets as `Alt+T`. **Copy Selector** copies the
+  canonical zero-based selector (`$`, `.key`, `["odd key"]`, `[0]`),
+  one per line for a multi-row selection.
 - Undo/redo and a **History** dialog powered by Qt's `QUndoStack`.
 
 ### Tabs and files
@@ -217,6 +219,18 @@ null foreground, muted text falls back to the palette's base foreground.
   layout.
 - Built-in light/dark themes, type icons, follow-system mode, and
   optional user-theme hot reload.
+- **View > Display Options** sets the array index display base and the
+  maximum number of navbar items, and holds the base64 inference
+  minimum. Array indices default to `1-based`: the tree Name column
+  reads `#1` and the navbar reads `[1]` for the first array child.
+  Choose `0-based` for `#0`/`[0]`. Stored paths, selectors and the
+  go-to-child index input stay zero-based either way.
+- **Max navigation items** defaults to `7` (minimum `3`). When a path
+  is longer, the first two and the last `N - 2` items stay visible; the
+  hidden middle is reachable through the `…` button, whose entries are
+  nested action menus carrying the same Go To / Prev / Next / Sibling /
+  Child actions as a visible item. The active parent stays visible even
+  when it falls in the hidden middle.
 
 ### Safety and ergonomics
 
@@ -291,9 +305,11 @@ prefix list, use **File ▸ Secret word prefixes…**.
   the current parent.
 - `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
   time, including inside a filtered view.
-- The parent-nodes line in the status bar is clickable. Its segment menu
-  offers Go To This Node, Go To Prev/Next, Go To Sibling and Go To Child.
-  Parent-node jumps remember the path below the segment — object levels
+- The navbar in the status bar is clickable. Its item menu offers Go To
+  This Node, Go To Prev/Next, Go To Sibling, Go To Child and Copy
+  Selector. Deep paths compact the middle; each hidden item is a nested
+  menu with that same action set.
+  Parent-node jumps remember the path below the item — object levels
   match by key name and array levels by index — so a branch can be compared
   under different parents. Go To This Node and any other selection clear
   that remembered path.

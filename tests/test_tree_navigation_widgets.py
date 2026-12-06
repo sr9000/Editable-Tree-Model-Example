@@ -7,6 +7,8 @@ from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QToolButt
 from documents.controllers import navigation as navigation_module
 from documents.tab import JsonTab
 from documents.widgets.child_picker import ArrayChildPickerDialog, ObjectChildPickerDialog
+from state.display_preferences import get_max_navbar_items, set_array_index_base, set_max_navbar_items
+from tree.selector import selector_for_item
 
 
 def _make_tab(qtbot, data, *, show_root: bool = True, statuses=None):
@@ -37,61 +39,196 @@ def _select(tab: JsonTab, *path: int) -> None:
     QApplication.processEvents()
 
 
-def test_breadcrumb_shows_root_to_current_and_marks_current(qtbot):
+def test_navbar_shows_root_to_current_and_marks_current(qtbot):
     tab = _make_tab(qtbot, {"a": {"b": {"c": 1}}})
     _select(tab, 0, 0, 0)
 
-    breadcrumb = tab.view_state.breadcrumb
-    assert breadcrumb.isVisible()
-    assert breadcrumb.segment_labels() == ["$", "a", "b", "c"]
-    assert breadcrumb.current_labels() == ["c"]
+    navbar = tab.view_state.navbar
+    assert navbar.isVisible()
+    assert navbar.item_labels() == ["$", "a", "b", "c"]
+    assert navbar.current_labels() == ["c"]
 
 
-def test_breadcrumb_uses_array_indices(qtbot):
+def test_navbar_uses_array_indices(qtbot):
+    set_array_index_base(1)
     tab = _make_tab(qtbot, {"a": [10, {"b": 2}]})
-    _select(tab, 0, 1)
+    _select(tab, 0, 0)
 
-    assert tab.view_state.breadcrumb.segment_labels() == ["$", "a", "[1]"]
+    navbar = tab.view_state.navbar
+    assert navbar.item_labels() == ["$", "a", "[1]"]
+
+    set_array_index_base(0)
+    navbar.refresh_from_current()
+    assert navbar.item_labels() == ["$", "a", "[0]"]
 
 
-def test_breadcrumb_button_click_selects_ancestor(qtbot):
+def test_navbar_array_menu_labels_honour_index_base(qtbot):
+    set_array_index_base(1)
+    tab = _make_tab(qtbot, {"a": [10, 20]})
+    _select(tab, 0, 0)
+
+    assert tab.navigation.sibling_label((0, 0), 1) == "[2]"
+
+    set_array_index_base(0)
+    assert tab.navigation.sibling_label((0, 0), 1) == "[1]"
+
+
+def test_qualified_name_stays_zero_based_under_display_base(qtbot):
+    tab = _make_tab(qtbot, {"a": [10, 20]})
+    index = tab.view_controller.index_from_path((0, 0))
+
+    set_array_index_base(1)
+    assert tab.view_controller.qualified_name(index).endswith(".a[0]")
+
+    set_array_index_base(0)
+    assert tab.view_controller.qualified_name(index).endswith(".a[0]")
+
+
+def test_navbar_button_click_selects_ancestor(qtbot):
     tab = _make_tab(qtbot, {"a": {"b": 1}, "c": 2})
     _select(tab, 0, 0)
 
-    breadcrumb = tab.view_state.breadcrumb
-    breadcrumb.pathActivated.emit((0,))
+    navbar = tab.view_state.navbar
+    navbar.pathActivated.emit((0,))
     QApplication.processEvents()
 
     assert tab.view_controller.current_path() == (0,)
     assert tab.navigation.history.entries[-1].path == (0,)
 
 
-def test_breadcrumb_caps_deep_paths_and_exposes_overflow(qtbot):
+def test_navbar_caps_deep_paths_and_exposes_overflow(qtbot):
     data = 1
     for _ in range(12):
         data = {"k": data}
     tab = _make_tab(qtbot, data)
     _select(tab, *([0] * 12))
 
-    breadcrumb = tab.view_state.breadcrumb
-    assert len(breadcrumb.segment_labels()) == 13
-    assert breadcrumb.segment_labels()[:3] == ["$", "k", "k"]
-    assert len(breadcrumb._hidden_segments) > 0
-    assert any(button.text() == "…" for button in breadcrumb.findChildren(QToolButton))
+    navbar = tab.view_state.navbar
+    assert len(navbar.item_labels()) == 13
+    assert navbar.item_labels()[:3] == ["$", "k", "k"]
+    assert len(navbar._hidden_items) == 6
+    assert any(button.text() == "…" for button in navbar.findChildren(QToolButton))
 
 
-def test_breadcrumb_keeps_active_segment_visible_when_capped(qtbot):
+def test_navbar_honours_custom_navigation_limit(qtbot):
+    set_max_navbar_items(4)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    labels = ["…" if isinstance(entry, list) else entry.label for entry in navbar._visible_entries()]
+    assert labels == ["$", "k", "…", "k", "k"]
+    assert len(navbar._hidden_items) == 3
+
+
+def test_navbar_limit_below_minimum_clamps_to_three(qtbot):
+    set_max_navbar_items(2)
+    assert get_max_navbar_items() == 3
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    labels = ["…" if isinstance(entry, list) else entry.label for entry in navbar._visible_entries()]
+    assert labels == ["$", "k", "…", "k"]
+    assert len(navbar._hidden_items) == 4
+
+
+def test_navbar_overflow_item_is_a_nested_action_menu(qtbot):
+    set_max_navbar_items(4)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    button = navbar._make_overflow_button(navbar._hidden_items)
+    submenus = [action.menu() for action in button.menu().actions()]
+
+    assert len(submenus) == len(navbar._hidden_items)
+    assert all(submenu is not None for submenu in submenus)
+    texts = [action.text() for action in submenus[0].actions()]
+    assert texts[0] == "Go To This Node"
+    assert "Go To Prev" in texts
+    assert "Go To Next" in texts
+    assert "Go To Sibling" in texts
+    assert "Go To Child" in texts
+    assert submenus[0].actions()[0].isEnabled()
+
+
+def test_navbar_copy_selector_on_visible_and_root_items(qtbot):
+    tab = _make_tab(qtbot, {"a": {"b": 1}})
+    _select(tab, 0, 0)
+
+    navbar = tab.view_state.navbar
+    visible_menu = navbar.build_item_menu(navbar.items[1])
+    texts = [action.text() for action in visible_menu.actions()]
+    assert "Copy Selector" in texts
+    assert "Copy Path" not in texts
+
+    copy_action = next(action for action in visible_menu.actions() if action.text() == "Copy Selector")
+    assert copy_action.isEnabled()
+    copy_action.trigger()
+    assert QApplication.clipboard().text() == "$.a"
+
+    root_menu = navbar.build_item_menu(navbar.items[0])
+    root_copy = next(action for action in root_menu.actions() if action.text() == "Copy Selector")
+    root_copy.trigger()
+    assert QApplication.clipboard().text() == "$"
+
+
+def test_navbar_copy_selector_on_hidden_item(qtbot):
+    set_max_navbar_items(4)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    hidden_item = navbar._hidden_items[0]
+    button = navbar._make_overflow_button(navbar._hidden_items)
+    first_submenu = button.menu().actions()[0].menu()
+    copy_action = next(action for action in first_submenu.actions() if action.text() == "Copy Selector")
+    assert copy_action.isEnabled()
+    copy_action.trigger()
+
+    index = tab.view_controller.index_from_path(hidden_item.path)
+    expected = selector_for_item(tab.model.get_item(index))
+    assert QApplication.clipboard().text() == expected
+
+
+def test_navbar_copy_selector_disabled_without_a_path(qtbot):
+    tab = _make_tab(qtbot, {"a": 1}, show_root=False)
+    _select(tab, 0)
+
+    navbar = tab.view_state.navbar
+    menu = navbar.build_item_menu(navbar.items[0])
+    copy_action = next(action for action in menu.actions() if action.text() == "Copy Selector")
+    assert not copy_action.isEnabled()
+
+
+def test_navbar_keeps_active_item_visible_when_capped(qtbot):
     data = "leaf"
     for index in reversed(range(12)):
         data = {f"k{index}": data}
     tab = _make_tab(qtbot, data)
     _select(tab, *([0] * 12))
 
-    breadcrumb = tab.view_state.breadcrumb
-    breadcrumb.set_active_depth(5)
+    navbar = tab.view_state.navbar
+    navbar.set_active_depth(5)
 
-    assert len(breadcrumb.gaps) >= 2
-    active = [button for button in breadcrumb.findChildren(QToolButton) if button.property("breadcrumbActive")]
+    assert len(navbar.gaps) >= 2
+    entries = navbar._visible_entries()
+    visible_items = [entry for entry in entries if not isinstance(entry, list)]
+    assert any(item.depth == 5 for item in visible_items)
+    active = [button for button in navbar.findChildren(QToolButton) if button.property("navbarActive")]
     assert len(active) == 1
     assert active[0].text() == "k4"
 
@@ -100,20 +237,20 @@ def test_go_to_this_node_drops_child_suffix(qtbot):
     tab = _make_tab(qtbot, {"a": {"b": {"c": 1}}})
     _select(tab, 0, 0, 0)
 
-    breadcrumb = tab.view_state.breadcrumb
-    breadcrumb.handle_action("goto", (0,))
+    navbar = tab.view_state.navbar
+    navbar.handle_action("goto", (0,))
     QApplication.processEvents()
 
     assert tab.view_controller.current_path() == (0,)
     assert tab.navigation.history.entries[-1].path == (0,)
 
 
-def test_breadcrumb_menu_lists_parent_node_actions(qtbot):
+def test_navbar_menu_lists_parent_node_actions(qtbot):
     tab = _make_tab(qtbot, {"alpha": {"b": 1}, "beta": {"c": 2}, "gamma": 3})
     _select(tab, 0, 0)
 
-    breadcrumb = tab.view_state.breadcrumb
-    menu = breadcrumb.build_segment_menu(breadcrumb.segments[1])
+    navbar = tab.view_state.navbar
+    menu = navbar.build_item_menu(navbar.items[1])
     texts = [action.text() for action in menu.actions()]
 
     assert texts == [
@@ -124,6 +261,8 @@ def test_breadcrumb_menu_lists_parent_node_actions(qtbot):
         "Go To Sibling",
         "",
         "Go To Child",
+        "",
+        "Copy Selector",
     ]
     assert all(action.text() != "Copy Path" for action in menu.actions())
     assert menu.actions()[2].isEnabled() is False
@@ -132,33 +271,33 @@ def test_breadcrumb_menu_lists_parent_node_actions(qtbot):
     assert menu.actions()[6].isEnabled() is True
 
 
-def test_breadcrumb_menu_names_previous_and_next_siblings(qtbot):
+def test_navbar_menu_names_previous_and_next_siblings(qtbot):
     tab = _make_tab(qtbot, {"alpha": 1, "beta": 2, "gamma": 3})
     _select(tab, 1)
 
-    breadcrumb = tab.view_state.breadcrumb
-    menu = breadcrumb.build_segment_menu(breadcrumb.segments[1])
+    navbar = tab.view_state.navbar
+    menu = navbar.build_item_menu(navbar.items[1])
     texts = [action.text() for action in menu.actions()]
 
     assert "Go To Prev (alpha)" in texts
     assert "Go To Next (gamma)" in texts
 
     _select(tab, 2)
-    end_menu = breadcrumb.build_segment_menu(breadcrumb.segments[1])
+    end_menu = navbar.build_item_menu(navbar.items[1])
     end_texts = [action.text() for action in end_menu.actions()]
     assert "Go To Prev (beta)" in end_texts
     assert "Go To Next" in end_texts
     assert end_menu.actions()[3].isEnabled() is False
 
 
-def test_breadcrumb_menu_disables_child_for_scalars(qtbot):
+def test_navbar_menu_disables_child_for_scalars(qtbot):
     tab = _make_tab(qtbot, {"alpha": 1, "beta": 2})
     _select(tab, 0)
 
-    breadcrumb = tab.view_state.breadcrumb
-    menu = breadcrumb.build_segment_menu(breadcrumb.segments[-1])
-    assert menu.actions()[-1].text() == "Go To Child"
-    assert menu.actions()[-1].isEnabled() is False
+    navbar = tab.view_state.navbar
+    menu = navbar.build_item_menu(navbar.items[-1])
+    child = next(action for action in menu.actions() if action.text() == "Go To Child")
+    assert not child.isEnabled()
 
 
 def test_object_child_picker_filters_and_returns_selection(qtbot):
@@ -238,6 +377,25 @@ def test_go_to_child_array_uses_index_prompt(qtbot, monkeypatch):
     assert tab.view_controller.current_path() == (0, 2)
 
 
+def test_go_to_child_array_input_stays_zero_based_under_display_base(qtbot, monkeypatch):
+    set_array_index_base(1)
+    tab = _make_tab(qtbot, {"arr": [10, 20, 30]})
+    _select(tab, 0)
+    captured: dict[str, object] = {}
+
+    def _prompt(parent, count, label_for_index=None, initial_index=None):
+        captured["count"] = count
+        captured["label0"] = label_for_index(0) if label_for_index is not None else None
+        return 0
+
+    monkeypatch.setattr(navigation_module, "prompt_child_index", _prompt)
+
+    assert tab.navigation.go_to_child()
+    assert captured["count"] == 3
+    assert str(captured["label0"]).startswith("[0]")
+    assert tab.view_controller.current_path() == (0, 0)
+
+
 def test_go_to_child_leaf_reports_status(qtbot):
     statuses: list[str] = []
     tab = _make_tab(qtbot, {"a": 1}, statuses=statuses)
@@ -259,7 +417,7 @@ def test_go_to_child_blocked_while_filtering(qtbot):
     assert "Clear filter to navigate" in statuses
 
 
-def test_breadcrumb_click_is_blocked_while_filtering(qtbot):
+def test_navbar_click_is_blocked_while_filtering(qtbot):
     statuses: list[str] = []
     tab = _make_tab(qtbot, {"a": {"b": 1}, "d": 2}, statuses=statuses)
     _select(tab, 0, 0)
@@ -268,7 +426,7 @@ def test_breadcrumb_click_is_blocked_while_filtering(qtbot):
     QApplication.processEvents()
 
     before = tab.view_controller.current_path()
-    tab.view_state.breadcrumb.pathActivated.emit((0,))
+    tab.view_state.navbar.pathActivated.emit((0,))
     QApplication.processEvents()
 
     assert tab.view_controller.current_path() == before

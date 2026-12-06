@@ -81,14 +81,14 @@ class TabLifecyclePresenter(QObject):
 
     # ── presentation helpers ──────────────────────────────────────────────
 
-    def _status_breadcrumb_stack(self):
-        return self._win._status_breadcrumb_stack
+    def _status_navbar_stack(self):
+        return self._win._status_navbar_stack
 
     def _install_status_page(self, tab: Document) -> None:
-        stack = self._status_breadcrumb_stack()
+        stack = self._status_navbar_stack()
         if tab.view_state is None:
             return
-        bar = tab.view_state.breadcrumb
+        bar = tab.view_state.navbar
         if bar is None:
             return
         if stack.indexOf(bar) < 0:
@@ -96,18 +96,18 @@ class TabLifecyclePresenter(QObject):
         stack.setCurrentWidget(bar)
 
     def _show_status_page(self, tab: Document | None) -> None:
-        stack = self._status_breadcrumb_stack()
+        stack = self._status_navbar_stack()
         if tab is None or tab.view_state is None:
             return
-        bar = tab.view_state.breadcrumb
+        bar = tab.view_state.navbar
         if bar is not None and stack.indexOf(bar) >= 0:
             stack.setCurrentWidget(bar)
 
     def _remove_status_page(self, tab: Document) -> None:
-        stack = self._status_breadcrumb_stack()
+        stack = self._status_navbar_stack()
         if tab.view_state is None:
             return
-        bar = tab.view_state.breadcrumb
+        bar = tab.view_state.navbar
         if bar is not None:
             stack.removeWidget(bar)
             bar.deleteLater()
