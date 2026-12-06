@@ -363,7 +363,7 @@ def test_go_to_this_node_and_tree_selection_clear_comparison(qtbot):
     assert tab.navigation.go_to_segment_sibling((0, 0), 1)
     assert tab.navigation._comparison is not None
 
-    assert tab.navigation.activate_breadcrumb_path((0,))
+    assert tab.navigation.activate_navbar_item((0,))
     assert _path(tab) == (0,)
     assert tab.navigation._comparison is None
 
@@ -416,15 +416,15 @@ def test_keyboard_parent_mode_enters_and_switches_siblings(qtbot):
 
     assert _press(tab, Qt.Key.Key_Left, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
     assert tab.navigation.active_parent_depth == 1
-    assert tab.view_state.breadcrumb.active_labels() == ["a"]
+    assert tab.view_state.navbar.active_labels() == ["a"]
 
     assert _press(tab, Qt.Key.Key_Down)
     assert _path(tab) == (1,)
-    assert tab.view_state.breadcrumb.active_labels() == ["c"]
+    assert tab.view_state.navbar.active_labels() == ["c"]
 
     assert _press(tab, Qt.Key.Key_Up)
     assert _path(tab) == (0, 0)
-    assert tab.view_state.breadcrumb.active_labels() == ["a"]
+    assert tab.view_state.navbar.active_labels() == ["a"]
 
 
 def test_keyboard_parent_mode_moves_levels_and_escape_exits(qtbot):
@@ -436,13 +436,13 @@ def test_keyboard_parent_mode_moves_levels_and_escape_exits(qtbot):
     assert tab.navigation.active_parent_depth == 1
     assert _press(tab, Qt.Key.Key_Left, ctrl_alt)
     assert tab.navigation.active_parent_depth == 0
-    assert tab.view_state.breadcrumb.active_labels() == ["$"]
+    assert tab.view_state.navbar.active_labels() == ["$"]
     assert _press(tab, Qt.Key.Key_Right, ctrl_alt)
     assert tab.navigation.active_parent_depth == 1
 
     assert _press(tab, Qt.Key.Key_Escape)
     assert tab.navigation.active_parent_depth is None
-    assert tab.view_state.breadcrumb.active_labels() == []
+    assert tab.view_state.navbar.active_labels() == []
 
 
 def test_keyboard_parent_mode_allows_current_node_as_parent(qtbot):
@@ -452,7 +452,7 @@ def test_keyboard_parent_mode_allows_current_node_as_parent(qtbot):
 
     assert _press(tab, Qt.Key.Key_Right, ctrl_alt)
     assert tab.navigation.active_parent_depth == 2
-    assert tab.view_state.breadcrumb.active_labels() == ["b"]
+    assert tab.view_state.navbar.active_labels() == ["b"]
 
     # No sibling at the current level: no bubbling and no row movement.
     assert _press(tab, Qt.Key.Key_Down)

@@ -40,7 +40,7 @@ def test_json_tab_accepts_service_bundle_and_uses_ui_layout(qtbot):
 
     foo_index = tab.model.index(0, 0, QModelIndex())
     tab.view.setCurrentIndex(tab.view_controller.source_to_view(foo_index))
-    assert tab.view_state.breadcrumb.hint_text() == "(string, 3 chars)"
+    assert tab.view_state.navbar.hint_text() == "(string, 3 chars)"
 
     before = host.refresh_calls
     tab.refresh_actions()
