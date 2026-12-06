@@ -47,7 +47,7 @@ The system SHALL provide a navigation action that selects the current row's pare
 
 ### Requirement: The user can select a child by name or array index
 
-The system SHALL provide a go-to-child action for container nodes. For objects it SHALL present a filterable list of direct child names. For arrays it SHALL request an index in the range `0` to `child_count - 1` and show a preview of the target child. Selecting a child SHALL reveal it and make it current. The action SHALL report a status message for leaves and for invalid or out-of-range indices.
+The system SHALL provide a go-to-child action for container nodes. For objects it SHALL present a filterable list of direct child names. For arrays it SHALL request an index in the configured display base and show a preview of the target child in that base. Selecting a child SHALL reveal it and make it current. The action SHALL report a status message for leaves and for invalid or out-of-range indices.
 
 #### Scenario: Object child by name
 - **WHEN** the current row is an object and the user selects a child name from the picker
@@ -155,7 +155,7 @@ The system SHALL bind `Ctrl+Shift+PgUp` and `Ctrl+Shift+PgDn` to move the curren
 
 ### Requirement: New navigation jumps are disabled while the filter is active
 
-While the filter box contains text, the system SHALL disable the structural navigation jumps: sibling walking, parent-boundary jumps, go-to-parent, go-to-child, navbar navigation, history back/forward, keyboard parent mode, and their Navigation menu actions. It SHALL allow Up/Down, PgUp/PgDn and `Ctrl+Shift+PgUp/PgDn` to move within the filtered view. The existing Go To action SHALL remain available as the explicit way to clear the filter and jump to a node.
+While the filter box contains text, the system SHALL disable the structural navigation jumps — sibling walking, parent-boundary jumps, go-to-parent, go-to-child, go-to-sibling, navbar navigation, history back/forward, keyboard parent mode — and their Navigation menu actions. It SHALL allow Up/Down, PgUp/PgDn and `Ctrl+Shift+PgUp/PgDn` within the filtered view. The search-result Go To and Go to Selector actions SHALL remain available to clear the filter and jump.
 
 #### Scenario: Sibling jump while filtered
 - **WHEN** the filter contains text and the user requests a sibling jump
@@ -181,13 +181,21 @@ While the filter box contains text, the system SHALL disable the structural navi
 - **WHEN** the filter contains text and the user invokes Go To on a result
 - **THEN** the filter is cleared and the target node becomes current
 
+#### Scenario: Go to Selector is the escape hatch
+- **WHEN** the filter contains text and the user invokes Go to Selector with a valid selector
+- **THEN** the filter is cleared and the selector's node becomes current
+
 ### Requirement: The application menu bar exposes the navigation actions
 
-The system SHALL provide a top-level Navigation menu in the application menu bar with the same actions as the tree context submenu. Each action SHALL operate on the current tab and display its shortcut.
+The system SHALL provide a top-level Navigation menu in the application menu bar. It SHALL contain the row-local jumps also offered by the tree context submenu plus Back, Forward, Go to Selector, Up 10 Rows and Down 10 Rows, grouped in that order. Each action SHALL operate on the current tab and display its shortcut.
 
 #### Scenario: Navigation menu lists every action
-- **WHEN** a tab is open and the current row is valid
-- **THEN** the Navigation menu lists Go to Parent, Previous Sibling, Next Sibling, First Sibling, Last Sibling, Go to Child, Up 10 Rows, Down 10 Rows, Back and Forward with their shortcut labels
+- **WHEN** a tab is open
+- **THEN** the Navigation menu lists Back, Forward, Go to Selector, Go to Parent, Go to Child, Go to Sibling, Previous Sibling, Next Sibling, First Sibling, Last Sibling, Up 10 Rows and Down 10 Rows with their shortcut labels
+
+#### Scenario: Navigation menu groups the actions
+- **WHEN** the Navigation menu opens
+- **THEN** Back, Forward and Go to Selector form the first group; Go to Parent and Go to Child form the second; Go to Sibling, Previous Sibling, Next Sibling, First Sibling and Last Sibling form the third; and Up 10 Rows and Down 10 Rows form the last
 
 #### Scenario: Navigation menu action runs on the current tab
 - **WHEN** the user chooses Go to Parent from the Navigation menu
@@ -195,15 +203,23 @@ The system SHALL provide a top-level Navigation menu in the application menu bar
 
 ### Requirement: Navigation menu actions follow availability
 
-Navigation menu actions SHALL be disabled when no tab or current row exists. Structural jumps SHALL be disabled while filtering; the ten-row actions SHALL remain enabled and operate on visible rows. History actions SHALL be disabled when that direction is empty.
+Navigation menu actions SHALL be disabled when no tab or current row exists, except Go to Selector, which SHALL be enabled whenever a tab is open. Structural jumps SHALL be disabled while filtering; the ten-row actions SHALL remain enabled and operate on visible rows. Go to Selector SHALL remain enabled while filtering. History actions SHALL be disabled when that direction is empty.
 
 #### Scenario: Navigation menu is disabled without a current row
 - **WHEN** no tab is open or the current row is invalid
-- **THEN** the Navigation menu actions are disabled
+- **THEN** the row-local navigation actions are disabled
+
+#### Scenario: Go to Selector is available with a tab
+- **WHEN** a tab is open but the current row is invalid
+- **THEN** Go to Selector remains enabled
 
 #### Scenario: Structural jump actions are disabled while filtering
 - **WHEN** the filter box contains text
 - **THEN** the parent, sibling, boundary, child and history actions are disabled
+
+#### Scenario: Go to Selector remains enabled while filtering
+- **WHEN** the filter box contains text
+- **THEN** Go to Selector remains enabled and clears the filter when it jumps
 
 #### Scenario: Ten-row actions remain enabled while filtering
 - **WHEN** the filter box contains text
@@ -215,7 +231,7 @@ Navigation menu actions SHALL be disabled when no tab or current row exists. Str
 
 ### Requirement: Navigation keys are conflict-free and scoped to the tree
 
-The system SHALL bind `Ctrl+Down` and `Ctrl+Up` to the sibling walk, `Alt+Up` to go-to-parent, `Alt+Down` to go-to-child, and `Alt+Left` and `Alt+Right` to history back and forward. The context menu and Navigation menu SHALL expose these actions with their shortcut labels. All new navigation shortcuts SHALL be inactive while an inline cell editor is open.
+The system SHALL bind `Ctrl+Down` and `Ctrl+Up` to the sibling walk, `Alt+Up` to go-to-parent, `Alt+Down` to go-to-child, `Alt+G` to go-to-sibling, `Ctrl+G` to go-to-selector, and `Alt+Left` and `Alt+Right` to history back and forward. The context menu and Navigation menu SHALL expose these actions with their shortcut labels. Tree-scoped navigation shortcuts SHALL be inactive while an inline cell editor is open.
 
 #### Scenario: New navigation shortcuts
 - **WHEN** the tree has focus and no cell editor is open
@@ -226,8 +242,12 @@ The system SHALL bind `Ctrl+Down` and `Ctrl+Up` to the sibling walk, `Alt+Up` to
 - **THEN** navigation shortcuts do not fire and the editor receives its normal key handling
 
 #### Scenario: Menu discoverability
-- **WHEN** the user opens the tree context menu on a row or the application Navigation menu
-- **THEN** the parent, sibling, boundary, ten-row, child and history actions are listed with their shortcut labels
+- **WHEN** the user opens the tree context menu on a row
+- **THEN** the Navigation submenu lists the parent, child and sibling actions with their shortcut labels, including `Alt+G` for Go to Sibling
+
+#### Scenario: Global selector shortcut
+- **WHEN** the main window has focus in any widget and the user presses `Ctrl+G`
+- **THEN** the Go to Selector dialog opens for the current tab
 
 ### Requirement: Structural move and promote keys are explicit
 
@@ -447,3 +467,63 @@ The system SHALL bind `Ctrl+Alt+Left` and `Ctrl+Alt+Right` to move the active pa
 #### Scenario: Filter disables the mode
 - **WHEN** the filter contains text and the user presses `Ctrl+Alt+Left` or `Ctrl+Alt+Right`
 - **THEN** no parent mode starts and a status message asks the user to clear the filter
+
+### Requirement: The tree context Navigation submenu is row-local
+
+The tree context menu's Navigation submenu SHALL list only row-local jumps, in this order: Go to Parent, Go to Child, Go to Sibling, Previous Sibling, Next Sibling, First Sibling, Last Sibling. It SHALL NOT list Up 10 Rows, Down 10 Rows, Back or Forward; those remain in the application Navigation menu and on their keyboard shortcuts.
+
+#### Scenario: Context submenu lists the row-local jumps in order
+- **WHEN** the user opens the tree context menu on a row
+- **THEN** its Navigation submenu lists Go to Parent, Go to Child, Go to Sibling, Previous Sibling, Next Sibling, First Sibling and Last Sibling in that order
+
+#### Scenario: Context submenu omits document-wide actions
+- **WHEN** the user opens the tree context menu on a row
+- **THEN** its Navigation submenu does not list Up 10 Rows, Down 10 Rows, Back or Forward
+
+### Requirement: The user can go to a sibling with a picker
+
+The system SHALL provide a go-to-sibling action that opens the child picker for the current node's parent, preselected to the current node. Choosing an entry SHALL reveal and select that sibling. The action SHALL do nothing when the current node is the document root. The picker SHALL use the configured array index display base.
+
+#### Scenario: Object sibling picker
+- **WHEN** the current node is a key in an object and the user invokes go-to-sibling
+- **THEN** the picker lists the parent object's child names and preselects the current key
+
+#### Scenario: Array sibling picker
+- **WHEN** the current node is an element of an array and the user invokes go-to-sibling
+- **THEN** the picker uses the configured array index base and preselects the current position
+
+#### Scenario: Chosen sibling becomes current
+- **WHEN** the user chooses a sibling from the picker
+- **THEN** that sibling becomes the current row and its ancestors are expanded
+
+#### Scenario: Root has no siblings
+- **WHEN** the current node is the document root
+- **THEN** go-to-sibling does nothing
+
+#### Scenario: Alt+G opens the sibling picker
+- **WHEN** the tree has focus and the user presses `Alt+G`
+- **THEN** the go-to-sibling picker opens for the current node
+
+### Requirement: The user can go to a node by selector
+
+The system SHALL provide a Go to Selector action bound to `Ctrl+G`. It SHALL open a dialog with a selector input, prefilled with the current node's canonical selector, and SHALL jump to the selector's node in the current tab when the input is valid. Invalid input SHALL show an inline error and leave the dialog open. A successful jump SHALL clear an active filter. The action SHALL be available whenever a tab is open.
+
+#### Scenario: Valid selector jumps
+- **WHEN** the user enters a valid selector and confirms
+- **THEN** the node it identifies becomes current and its ancestors are expanded
+
+#### Scenario: Selector jump clears the filter
+- **WHEN** the filter contains text and the user jumps with a valid selector
+- **THEN** the filter is cleared before the target node becomes current
+
+#### Scenario: Invalid selector keeps the dialog open
+- **WHEN** the user confirms an input that is malformed or does not resolve
+- **THEN** the dialog remains open and shows an inline error
+
+#### Scenario: Dialog is prefilled with the current selector
+- **WHEN** the dialog opens on a node whose selector is `$.a[0].b`
+- **THEN** the input contains `$.a[0].b`
+
+#### Scenario: Root is not shown
+- **WHEN** the document root row is hidden and the user enters `$`
+- **THEN** no selection changes and a status message reports that the root is not shown
