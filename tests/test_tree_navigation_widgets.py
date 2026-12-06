@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QToolButton
+from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QLabel, QToolButton
 
 from documents.controllers import navigation as navigation_module
 from documents.tab import JsonTab
@@ -351,6 +351,73 @@ def test_array_child_picker_preselects_initial_index(qtbot):
     assert dialog.selected_index() == 3
 
 
+def test_array_child_picker_renders_zero_based_range_and_returns_zero_based(qtbot):
+    seen: list[int] = []
+    dialog = ArrayChildPickerDialog(
+        None,
+        3,
+        label_for_index=lambda index: seen.append(index) or f"[{index}] child",
+        initial_index=2,
+        index_base=0,
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+
+    assert dialog.spin.minimum() == 0
+    assert dialog.spin.maximum() == 2
+    assert dialog.spin.value() == 2
+    assert dialog.selected_index() == 2
+    assert seen[-1] == 2
+
+
+def test_array_child_picker_renders_one_based_range_and_returns_zero_based(qtbot):
+    seen: list[int] = []
+    dialog = ArrayChildPickerDialog(
+        None,
+        3,
+        label_for_index=lambda index: seen.append(index) or f"[{index + 1}] child",
+        index_base=1,
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+
+    assert dialog.spin.minimum() == 1
+    assert dialog.spin.maximum() == 3
+    assert dialog.spin.value() == 1
+    assert dialog.selected_index() == 0
+    assert seen[-1] == 0
+    assert dialog._preview.text().startswith("Target: [1]")
+
+    dialog.spin.setValue(3)
+    QApplication.processEvents()
+    assert dialog.selected_index() == 2
+    assert seen[-1] == 2
+
+
+def test_array_child_picker_one_based_preselects_initial_zero_based_index(qtbot):
+    dialog = ArrayChildPickerDialog(None, 5, initial_index=3, index_base=1)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    QApplication.processEvents()
+
+    assert dialog.spin.value() == 4
+    assert dialog.selected_index() == 3
+
+
+def test_array_child_picker_labels_its_field_with_the_display_base(qtbot):
+    one_based = ArrayChildPickerDialog(None, 2, index_base=1)
+    qtbot.addWidget(one_based)
+    zero_based = ArrayChildPickerDialog(None, 2, index_base=0)
+    qtbot.addWidget(zero_based)
+
+    one_texts = [label.text() for label in one_based.findChildren(QLabel)]
+    zero_texts = [label.text() for label in zero_based.findChildren(QLabel)]
+    assert any("1-based" in text for text in one_texts)
+    assert any("0-based" in text for text in zero_texts)
+
+
 def test_go_to_child_object_uses_prompt(qtbot, monkeypatch):
     tab = _make_tab(qtbot, {"obj": {"a": 1, "b": 2}, "tail": 3})
     _select(tab, 0)
@@ -370,29 +437,41 @@ def test_go_to_child_array_uses_index_prompt(qtbot, monkeypatch):
     monkeypatch.setattr(
         navigation_module,
         "prompt_child_index",
-        lambda parent, count, label_for_index=None, initial_index=None: 2,
+        lambda parent, count, label_for_index=None, initial_index=None, index_base=0: 2,
     )
 
     assert tab.navigation.go_to_child()
     assert tab.view_controller.current_path() == (0, 2)
 
 
-def test_go_to_child_array_input_stays_zero_based_under_display_base(qtbot, monkeypatch):
-    set_array_index_base(1)
+def test_go_to_child_array_uses_the_configured_display_base(qtbot, monkeypatch):
     tab = _make_tab(qtbot, {"arr": [10, 20, 30]})
     _select(tab, 0)
     captured: dict[str, object] = {}
 
-    def _prompt(parent, count, label_for_index=None, initial_index=None):
+    def _prompt(parent, count, label_for_index=None, initial_index=None, index_base=0):
         captured["count"] = count
+        captured["index_base"] = index_base
         captured["label0"] = label_for_index(0) if label_for_index is not None else None
+        captured["label2"] = label_for_index(2) if label_for_index is not None else None
         return 0
 
     monkeypatch.setattr(navigation_module, "prompt_child_index", _prompt)
 
+    set_array_index_base(1)
     assert tab.navigation.go_to_child()
     assert captured["count"] == 3
+    assert captured["index_base"] == 1
+    assert str(captured["label0"]).startswith("[1]")
+    assert str(captured["label2"]).startswith("[3]")
+    assert tab.view_controller.current_path() == (0, 0)
+
+    set_array_index_base(0)
+    _select(tab, 0)
+    assert tab.navigation.go_to_child()
+    assert captured["index_base"] == 0
     assert str(captured["label0"]).startswith("[0]")
+    assert str(captured["label2"]).startswith("[2]")
     assert tab.view_controller.current_path() == (0, 0)
 
 

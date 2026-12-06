@@ -478,6 +478,7 @@ class JsonTabNavigationController:
                 count,
                 label_for_index=lambda index: self._child_preview(item, index),
                 initial_index=initial,
+                index_base=get_array_index_base(),
             )
         return None
 
@@ -705,12 +706,13 @@ class JsonTabNavigationController:
 
     @staticmethod
     def _child_preview(item, index: int) -> str:
+        display_index = index + get_array_index_base()
         child = item.child(index)
         if child is None:
-            return f"[{index}]"
+            return f"[{display_index}]"
         if isinstance(child.name, str) and child.name:
-            return f"[{index}] {child.name}"
-        return f"[{index}]"
+            return f"[{display_index}] {child.name}"
+        return f"[{display_index}]"
 
     # ------------------------------------------------------------------
     # Event filter
