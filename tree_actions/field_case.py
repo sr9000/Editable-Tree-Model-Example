@@ -9,16 +9,20 @@ FieldCase = Literal[
     "KEBAB-CASE-UPPER",
     "camelCase",
     "PascalCase",
+    "words_lower",
+    "words_sentence",
+    "words_title",
+    "words_upper",
 ]
 
-FIELD_CASE_ORDER: tuple[FieldCase, ...] = (
-    "snake_case",
-    "SNAKE_CASE_UPPER",
-    "kebab-case",
-    "KEBAB-CASE-UPPER",
-    "camelCase",
-    "PascalCase",
+FIELD_CASE_GROUPS: tuple[tuple[FieldCase, ...], ...] = (
+    ("snake_case", "SNAKE_CASE_UPPER"),
+    ("kebab-case", "KEBAB-CASE-UPPER"),
+    ("camelCase", "PascalCase"),
+    ("words_lower", "words_sentence", "words_title", "words_upper"),
 )
+
+FIELD_CASE_ORDER: tuple[FieldCase, ...] = tuple(style for group in FIELD_CASE_GROUPS for style in group)
 
 FIELD_CASE_LABELS: dict[FieldCase, str] = {
     "snake_case": "snake_case",
@@ -27,6 +31,10 @@ FIELD_CASE_LABELS: dict[FieldCase, str] = {
     "KEBAB-CASE-UPPER": "KEBAB-CASE-UPPER",
     "camelCase": "camelCase",
     "PascalCase": "PascalCase",
+    "words_lower": "lowercase words",
+    "words_sentence": "Sentence case",
+    "words_title": "Title Case",
+    "words_upper": "UPPERCASE WORDS",
 }
 
 _STANDARD_SEPARATORS = frozenset({"_", "-"})
@@ -121,7 +129,7 @@ def _tokenize(name: str) -> list[tuple[str, str | list[str]]]:
     return tokens
 
 
-def _render_segment(words: list[str], target: FieldCase) -> str:
+def _render_segment(words: list[str], target: FieldCase, *, first_segment: bool = True) -> str:
     if target == "snake_case":
         return "_".join(words)
     if target == "SNAKE_CASE_UPPER":
@@ -133,6 +141,19 @@ def _render_segment(words: list[str], target: FieldCase) -> str:
     if target == "camelCase":
         head, *tail = words
         return head + "".join(word.capitalize() for word in tail)
+    if target == "PascalCase":
+        return "".join(word.capitalize() for word in words)
+    if target == "words_lower":
+        return " ".join(words)
+    if target == "words_upper":
+        return " ".join(words).upper()
+    if target == "words_title":
+        return " ".join(word.capitalize() for word in words)
+    if target == "words_sentence":
+        if first_segment and words:
+            head, *tail = words
+            return " ".join([head.capitalize(), *tail])
+        return " ".join(words)
     return "".join(word.capitalize() for word in words)
 
 
@@ -142,9 +163,11 @@ def convert_field_name(name: str, target: FieldCase) -> str:
         return name
 
     converted: list[str] = []
+    segment_index = 0
     for kind, value in tokens:
         if kind == "separator":
             converted.append(cast(str, value))
             continue
-        converted.append(_render_segment(cast(list[str], value), target))
+        converted.append(_render_segment(cast(list[str], value), target, first_segment=segment_index == 0))
+        segment_index += 1
     return "".join(converted)
