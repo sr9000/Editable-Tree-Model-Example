@@ -284,6 +284,75 @@ def test_copy_as_yaml_handles_number_affix_in_deep_object(qtbot):
 
 
 # ---------------------------------------------------------------------------
+# Copy as YAML — object key order
+# ---------------------------------------------------------------------------
+
+
+def _copy_rows_text(qtbot, data, rows: list[int]) -> str:
+    """Copy the given top-level *rows* and return the raw ``text/plain`` payload."""
+    from PySide6.QtCore import QItemSelectionModel
+
+    model = JsonTreeModel(data)
+    view = QTreeView()
+    qtbot.addWidget(view)
+    view.setModel(model)
+
+    selection = view.selectionModel()
+    first = model.index(rows[0], 0, QModelIndex())
+    selection.select(first, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+    selection.setCurrentIndex(first, QItemSelectionModel.SelectionFlag.NoUpdate)
+    for row in rows[1:]:
+        selection.select(model.index(row, 0, QModelIndex()), QItemSelectionModel.SelectionFlag.Select)
+
+    assert copy_selection(view)
+    return QApplication.clipboard().mimeData().text()
+
+
+def test_copy_as_yaml_preserves_top_level_key_order(qtbot):
+    set_clipboard_text_format(CLIPBOARD_TEXT_FORMAT_YAML)
+    try:
+        text = _copy_rows_text(qtbot, {"beta": 1, "alpha": 2}, [0, 1])
+        assert text.index("beta:") < text.index("alpha:")
+    finally:
+        _reset_format()
+
+
+def test_copy_as_yaml_preserves_nested_key_order(qtbot):
+    set_clipboard_text_format(CLIPBOARD_TEXT_FORMAT_YAML)
+    try:
+        text = _copy_rows_text(qtbot, {"outer": {"zulu": 1, "alpha": 2}}, [0])
+        assert text.index("zulu:") < text.index("alpha:")
+    finally:
+        _reset_format()
+
+
+def test_copy_as_yaml_preserves_order_in_representer_error_fallback(qtbot):
+    from units.number_affix import AffixKind, NumberAffix
+
+    set_clipboard_text_format(CLIPBOARD_TEXT_FORMAT_YAML)
+    try:
+        affix = NumberAffix(
+            kind=AffixKind.CURRENCY,
+            affix="https://1.2.3.4:",
+            space=False,
+            number=6443,
+        )
+        text = _copy_rows_text(qtbot, {"zulu": affix, "alpha": 1}, [0, 1])
+        assert text.index("zulu:") < text.index("alpha:")
+    finally:
+        _reset_format()
+
+
+def test_copy_as_yaml_multi_selection_merge_follows_row_order(qtbot):
+    set_clipboard_text_format(CLIPBOARD_TEXT_FORMAT_YAML)
+    try:
+        text = _copy_rows_text(qtbot, {"zebra": {"x": 1}, "apple": {"y": 2}}, [0, 1])
+        assert text.index("zebra:") < text.index("apple:")
+    finally:
+        _reset_format()
+
+
+# ---------------------------------------------------------------------------
 # New From Clipboard action
 # ---------------------------------------------------------------------------
 

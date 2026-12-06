@@ -68,12 +68,24 @@ def _dump_text(payload: Any) -> str:
 
     if get_clipboard_text_format() == CLIPBOARD_TEXT_FORMAT_YAML:
         try:
-            return yaml.dump(payload, Dumper=MpqSafeDumper, allow_unicode=True, default_flow_style=False).rstrip()
+            return yaml.dump(
+                payload,
+                Dumper=MpqSafeDumper,
+                sort_keys=False,
+                allow_unicode=True,
+                default_flow_style=False,
+            ).rstrip()
         except yaml.representer.RepresenterError:
             # Some app-native values (for example NumberAffix) are JSON-serializable
             # via mpq_json_default but do not have direct YAML representers.
             normalized = json.loads(simplejson.dumps(payload, default=_clipboard_text_default))
-            return yaml.dump(normalized, Dumper=MpqSafeDumper, allow_unicode=True, default_flow_style=False).rstrip()
+            return yaml.dump(
+                normalized,
+                Dumper=MpqSafeDumper,
+                sort_keys=False,
+                allow_unicode=True,
+                default_flow_style=False,
+            ).rstrip()
     return simplejson.dumps(payload, default=_clipboard_text_default, indent=2)
 
 
