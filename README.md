@@ -223,6 +223,12 @@ null foreground, muted text falls back to the palette's base foreground.
   reads `#1` and the navbar reads `[1]` for the first array child.
   Choose `0-based` for `#0`/`[0]`. Stored paths, selectors and the
   go-to-child index input stay zero-based either way.
+- **Max navigation items** defaults to `7` (minimum `3`). When a path
+  is longer, the first two and the last `N - 2` items stay visible; the
+  hidden middle is reachable through the `…` button, whose entries are
+  nested action menus carrying the same Go To / Prev / Next / Sibling /
+  Child actions as a visible item. The active parent stays visible even
+  when it falls in the hidden middle.
 
 ### Safety and ergonomics
 
@@ -298,7 +304,9 @@ prefix list, use **File ▸ Secret word prefixes…**.
 - `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
   time, including inside a filtered view.
 - The navbar in the status bar is clickable. Its item menu offers Go To
-  This Node, Go To Prev/Next, Go To Sibling and Go To Child.
+  This Node, Go To Prev/Next, Go To Sibling, Go To Child and Copy
+  Selector. Deep paths compact the middle; each hidden item is a nested
+  menu with that same action set.
   Parent-node jumps remember the path below the item — object levels
   match by key name and array levels by index — so a branch can be compared
   under different parents. Go To This Node and any other selection clear

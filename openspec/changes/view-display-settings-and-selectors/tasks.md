@@ -23,10 +23,10 @@
 
 ## 3. Navigation limit and nested overflow menus
 
-- [ ] 3.1 Replace the fixed trailing count in `documents/widgets/navbar.py` with `get_max_navbar_items()` while keeping the first two items, the trailing `N - 2`, and the always-visible active item; verify default-7 and custom-limit cases in `tests/test_tree_navigation_widgets.py`.
+- [x] 3.1 Replace the fixed trailing count in `documents/widgets/navbar.py` with `get_max_navbar_items()` while keeping the first two items, the trailing `N - 2`, and the always-visible active item; verify default-7 and custom-limit cases in `tests/test_tree_navigation_widgets.py`.
 - [ ] 3.2 Change `_make_overflow_button()` so each hidden item is a nested submenu built by `build_item_menu()` instead of a flat jump action; verify hidden items expose Go To This Node, Prev, Next, Sibling, Child and Copy Selector.
-- [ ] 3.3 Verify the minimum of `3` and the active-item exception; add regression tests for a limit below the minimum and for an active item in the hidden middle.
-- [ ] 3.4 Document `Max navigation items` and the nested overflow behaviour in `README.md`.
+- [x] 3.3 Verify the minimum of `3` and the active-item exception; add regression tests for a limit below the minimum and for an active item in the hidden middle.
+- [x] 3.4 Document `Max navigation items` and the nested overflow behaviour in `README.md`.
 
 ## 4. Copy Selector
 

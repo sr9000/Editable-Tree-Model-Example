@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QToolButt
 from documents.controllers import navigation as navigation_module
 from documents.tab import JsonTab
 from documents.widgets.child_picker import ArrayChildPickerDialog, ObjectChildPickerDialog
-from state.display_preferences import set_array_index_base
+from state.display_preferences import get_max_navbar_items, set_array_index_base, set_max_navbar_items
 
 
 def _make_tab(qtbot, data, *, show_root: bool = True, statuses=None):
@@ -105,11 +105,63 @@ def test_navbar_caps_deep_paths_and_exposes_overflow(qtbot):
     navbar = tab.view_state.navbar
     assert len(navbar.item_labels()) == 13
     assert navbar.item_labels()[:3] == ["$", "k", "k"]
-    assert len(navbar._hidden_items) > 0
+    assert len(navbar._hidden_items) == 6
     assert any(button.text() == "…" for button in navbar.findChildren(QToolButton))
 
 
-def test_navbar_keeps_active_segment_visible_when_capped(qtbot):
+def test_navbar_honours_custom_navigation_limit(qtbot):
+    set_max_navbar_items(4)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    labels = ["…" if isinstance(entry, list) else entry.label for entry in navbar._visible_entries()]
+    assert labels == ["$", "k", "…", "k", "k"]
+    assert len(navbar._hidden_items) == 3
+
+
+def test_navbar_limit_below_minimum_clamps_to_three(qtbot):
+    set_max_navbar_items(2)
+    assert get_max_navbar_items() == 3
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    labels = ["…" if isinstance(entry, list) else entry.label for entry in navbar._visible_entries()]
+    assert labels == ["$", "k", "…", "k"]
+    assert len(navbar._hidden_items) == 4
+
+
+def test_navbar_overflow_item_is_a_nested_action_menu(qtbot):
+    set_max_navbar_items(4)
+    data = 1
+    for _ in range(6):
+        data = {"k": data}
+    tab = _make_tab(qtbot, data)
+    _select(tab, *([0] * 6))
+
+    navbar = tab.view_state.navbar
+    button = navbar._make_overflow_button(navbar._hidden_items)
+    submenus = [action.menu() for action in button.menu().actions()]
+
+    assert len(submenus) == len(navbar._hidden_items)
+    assert all(submenu is not None for submenu in submenus)
+    texts = [action.text() for action in submenus[0].actions()]
+    assert texts[0] == "Go To This Node"
+    assert "Go To Prev" in texts
+    assert "Go To Next" in texts
+    assert "Go To Sibling" in texts
+    assert "Go To Child" in texts
+    assert submenus[0].actions()[0].isEnabled()
+
+
+def test_navbar_keeps_active_item_visible_when_capped(qtbot):
     data = "leaf"
     for index in reversed(range(12)):
         data = {f"k{index}": data}
@@ -120,6 +172,9 @@ def test_navbar_keeps_active_segment_visible_when_capped(qtbot):
     navbar.set_active_depth(5)
 
     assert len(navbar.gaps) >= 2
+    entries = navbar._visible_entries()
+    visible_items = [entry for entry in entries if not isinstance(entry, list)]
+    assert any(item.depth == 5 for item in visible_items)
     active = [button for button in navbar.findChildren(QToolButton) if button.property("navbarActive")]
     assert len(active) == 1
     assert active[0].text() == "k4"

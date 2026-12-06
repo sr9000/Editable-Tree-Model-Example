@@ -8,15 +8,14 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
-from state.display_preferences import get_array_index_base
+from state.display_preferences import MIN_MAX_NAVBAR_ITEMS, get_array_index_base, get_max_navbar_items
 from tree.codecs.bytes_codec import decode_detected
 from tree.item import JsonTreeItem
 from tree.types import TEXT_FAMILY, JsonType, is_binary
 from units import counts, format_bytes
 
 _MAX_LABEL_CHARS = 28
-_LEADING_SEGMENTS = 2
-_TRAILING_SEGMENTS = 5
+_LEADING_ITEMS = 2
 
 
 @dataclass(slots=True)
@@ -182,13 +181,15 @@ class NavBar(QWidget):
     def _visible_entries(self) -> list[NavBarItem | list[NavBarItem]]:
         items = self._items
         count = len(items)
-        if count <= _LEADING_SEGMENTS + _TRAILING_SEGMENTS:
+        limit = max(MIN_MAX_NAVBAR_ITEMS, get_max_navbar_items())
+        if count <= limit:
             self._hidden_items = []
             self._gaps = []
             return list(items)
 
-        visible = set(range(_LEADING_SEGMENTS))
-        visible.update(range(count - _TRAILING_SEGMENTS, count))
+        trailing = limit - _LEADING_ITEMS
+        visible = set(range(_LEADING_ITEMS))
+        visible.update(range(count - trailing, count))
         if self._active_depth is not None and 0 <= self._active_depth < count:
             visible.add(self._active_depth)
 
@@ -211,17 +212,14 @@ class NavBar(QWidget):
     def _make_overflow_button(self, hidden: list[NavBarItem]) -> QToolButton:
         button = QToolButton(self)
         button.setText("…")
-        button.setToolTip(f"{len(hidden)} hidden path segments")
+        button.setToolTip(f"{len(hidden)} hidden path items")
         button.setAutoRaise(True)
         menu = QMenu(button)
         for item in hidden:
-            action = menu.addAction(_elide(item.label, _MAX_LABEL_CHARS))
-            action.setToolTip(item.tooltip)
-            if item.path is not None:
-                path = item.path
-                action.triggered.connect(lambda _checked=False, p=path: self.pathActivated.emit(p))
-            else:
-                action.setEnabled(False)
+            item_menu = self.build_item_menu(item)
+            item_menu.setTitle(_elide(item.label, _MAX_LABEL_CHARS))
+            item_menu.setToolTip(item.tooltip)
+            menu.addMenu(item_menu)
         button.setMenu(menu)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         return button
