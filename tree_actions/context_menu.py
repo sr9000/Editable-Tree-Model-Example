@@ -290,6 +290,9 @@ def _add_navigation_submenu(menu: QMenu, tree_view: QTreeView, *, has_selection:
     structural = has_selection and not nav.filter_active
     submenu = menu.addMenu("Navigation")
     _add_display_only(submenu, "Go to Parent", nav.go_to_parent, enabled=structural, shortcut_text="Alt+Up")
+    _add_display_only(submenu, "Go to Child", nav.go_to_child, enabled=structural, shortcut_text="Alt+Down")
+    submenu.addSeparator()
+    _add_display_only(submenu, "Go to Sibling", nav.go_to_sibling, enabled=structural, shortcut_text="Alt+G")
     _add_display_only(
         submenu,
         "Previous Sibling",
@@ -311,37 +314,6 @@ def _add_navigation_submenu(menu: QMenu, tree_view: QTreeView, *, has_selection:
         nav.go_last_sibling,
         enabled=structural,
         shortcut_text="Ctrl+Shift+End",
-    )
-    _add_display_only(submenu, "Go to Child", nav.go_to_child, enabled=structural, shortcut_text="Alt+Down")
-    submenu.addSeparator()
-    _add_display_only(
-        submenu,
-        "Up 10 Rows",
-        lambda: nav.jump_ten_rows(up=True),
-        enabled=has_selection,
-        shortcut_text="Ctrl+Shift+PgUp",
-    )
-    _add_display_only(
-        submenu,
-        "Down 10 Rows",
-        lambda: nav.jump_ten_rows(up=False),
-        enabled=has_selection,
-        shortcut_text="Ctrl+Shift+PgDn",
-    )
-    submenu.addSeparator()
-    _add_display_only(
-        submenu,
-        "Back",
-        nav.history_back,
-        enabled=not nav.filter_active and nav.history.can_back,
-        shortcut_text="Alt+Left",
-    )
-    _add_display_only(
-        submenu,
-        "Forward",
-        nav.history_forward,
-        enabled=not nav.filter_active and nav.history.can_forward,
-        shortcut_text="Alt+Right",
     )
 
 

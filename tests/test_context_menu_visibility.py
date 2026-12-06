@@ -3,6 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint
 from PySide6.QtWidgets import QApplication, QMenu
 
+from documents.controllers import navigation as navigation_module
 from documents.tab import JsonTab
 from tree_actions.context_menu import show_context_menu
 from tree_actions.structure import collapse_selection_recursive, expand_selection_recursive
@@ -170,3 +171,74 @@ def test_copy_selector_stays_available_while_filtering(qtbot):
     assert action.isEnabled()
     action.trigger()
     assert QApplication.clipboard().text() == "$.a[0]"
+
+
+def _navigation_submenu(menu: QMenu) -> QMenu:
+    for action in menu.actions():
+        if action.text() == "Navigation":
+            submenu = action.menu()
+            assert submenu is not None
+            return submenu
+    raise AssertionError("Navigation submenu missing")
+
+
+def test_context_navigation_submenu_is_row_local_and_ordered(qtbot):
+    tab = JsonTab(lambda *_: None, data={"a": 1, "b": 2}, show_root=True)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.view.expandAll()
+    QApplication.processEvents()
+
+    first = tab.view_controller.index_from_path((0,))
+    _set_current_source_row(tab, first)
+    submenu = _navigation_submenu(_menu_at(tab, first))
+
+    entries = submenu.actions()
+    labels = [action.text().split("\t")[0] for action in entries if action.text()]
+    assert labels == [
+        "Go to Parent",
+        "Go to Child",
+        "Go to Sibling",
+        "Previous Sibling",
+        "Next Sibling",
+        "First Sibling",
+        "Last Sibling",
+    ]
+    shortcuts = {
+        action.text().split("\t")[0]: action.text().split("\t")[1] for action in entries if "\t" in action.text()
+    }
+    assert shortcuts == {
+        "Go to Parent": "Alt+Up",
+        "Go to Child": "Alt+Down",
+        "Go to Sibling": "Alt+G",
+        "Previous Sibling": "Ctrl+Up",
+        "Next Sibling": "Ctrl+Down",
+        "First Sibling": "Ctrl+Shift+Home",
+        "Last Sibling": "Ctrl+Shift+End",
+    }
+    for removed in ("Up 10 Rows", "Down 10 Rows", "Back", "Forward"):
+        assert removed not in labels
+
+
+def test_context_go_to_sibling_opens_the_picker(qtbot, monkeypatch):
+    tab = JsonTab(lambda *_: None, data={"a": 1, "b": 2, "c": 3}, show_root=True)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.view.expandAll()
+    QApplication.processEvents()
+
+    first = tab.view_controller.index_from_path((0,))
+    _set_current_source_row(tab, first)
+    submenu = _navigation_submenu(_menu_at(tab, first))
+    action = _find_action(submenu, "Go to Sibling\tAlt+G")
+    assert action is not None
+    monkeypatch.setattr(
+        navigation_module,
+        "prompt_child_name",
+        lambda parent, names, initial_selection=None: "c",
+    )
+
+    action.trigger()
+    QApplication.processEvents()
+
+    assert tab.view_controller.current_path() == (2,)

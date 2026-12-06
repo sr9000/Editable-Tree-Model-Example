@@ -109,20 +109,23 @@ class ArrayChildPickerDialog(QDialog):
         count: int,
         label_for_index: Callable[[int], str] | None = None,
         initial_index: int | None = None,
+        index_base: int = 0,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Go to Child")
         self.setModal(True)
         self._count = max(0, int(count))
         self._label_for_index = label_for_index
+        self._index_base = 1 if int(index_base) == 1 else 0
 
         self._spin = QSpinBox(self)
         if self._count > 0:
-            self._spin.setRange(0, self._count - 1)
+            self._spin.setRange(self._index_base, self._index_base + self._count - 1)
             initial = initial_index if initial_index is not None else 0
-            self._spin.setValue(max(0, min(int(initial), self._count - 1)))
+            initial = max(0, min(int(initial), self._count - 1))
+            self._spin.setValue(self._index_base + initial)
         else:
-            self._spin.setRange(0, 0)
+            self._spin.setRange(self._index_base, self._index_base)
             self._spin.setEnabled(False)
         self._preview = QLabel(self)
         self._preview.setWordWrap(True)
@@ -137,7 +140,7 @@ class ArrayChildPickerDialog(QDialog):
             self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(False)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Array index (0-based):", self))
+        layout.addWidget(QLabel(f"Array index ({self._index_base}-based):", self))
         layout.addWidget(self._spin)
         layout.addWidget(self._preview)
         layout.addWidget(self._buttons)
@@ -154,7 +157,7 @@ class ArrayChildPickerDialog(QDialog):
             self._preview.setText("This array has no children.")
             return
         if self._label_for_index is not None:
-            detail = self._label_for_index(index)
+            detail = self._label_for_index(int(index) - self._index_base)
         else:
             detail = f"[{index}]"
         self._preview.setText(f"Target: {detail}")
@@ -162,7 +165,7 @@ class ArrayChildPickerDialog(QDialog):
     def selected_index(self) -> int | None:
         if self._count <= 0:
             return None
-        return int(self._spin.value())
+        return int(self._spin.value()) - self._index_base
 
     def accept(self) -> None:  # type: ignore[override]
         if self.selected_index() is None:
@@ -189,12 +192,14 @@ def prompt_child_index(
     count: int,
     label_for_index: Callable[[int], str] | None = None,
     initial_index: int | None = None,
+    index_base: int = 0,
 ) -> int | None:
     dialog = ArrayChildPickerDialog(
         parent,
         count,
         label_for_index=label_for_index,
         initial_index=initial_index,
+        index_base=index_base,
     )
     try:
         if dialog.exec() != QDialog.DialogCode.Accepted:

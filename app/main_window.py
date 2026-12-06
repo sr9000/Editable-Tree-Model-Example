@@ -535,6 +535,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
             "go_first_sibling": navigation.go_first_sibling,
             "go_last_sibling": navigation.go_last_sibling,
             "go_to_child": navigation.go_to_child,
+            "go_to_sibling": navigation.go_to_sibling,
         }
         handler = handlers[method_name]
         handler()
@@ -557,6 +558,16 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
     def navigate_to_child(self):
         self._run_navigation("go_to_child")
+
+    def navigate_to_sibling(self):
+        self._run_navigation("go_to_sibling")
+
+    def navigate_to_selector(self):
+        tab = self._current_tab()
+        if tab is None:
+            return
+        tab.navigation.prompt_go_to_selector()
+        self.update_actions()
 
     def navigate_up_ten_rows(self):
         tab = self._current_tab()

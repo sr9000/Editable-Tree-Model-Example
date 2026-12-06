@@ -299,8 +299,15 @@ prefix list, use **File ▸ Secret word prefixes…**.
   bubbles to the parent's next sibling, backward backs up to the
   parent first.
 - `Alt+↑` selects the parent and `Alt+↓` opens a child picker
-  (filterable names for objects, a numeric index for arrays).
+  (filterable names for objects, a numeric index for arrays). `Alt+G`
+  opens the same picker for the current parent, preselected to the
+  current node, so you can jump sideways to a sibling.
 - `Alt+←` / `Alt+→` walk the per-tab navigation history.
+- `Ctrl+G` opens **Go to Selector** for the current tab. The input accepts a
+  canonical zero-based selector such as `$.a[0].b` or `$["key with spaces"]`
+  and is prefilled with the current node's selector. Invalid input shows an
+  inline error and leaves the dialog open; a valid jump reveals the node and
+  clears an active filter.
 - `Ctrl+Shift+Home` / `Ctrl+Shift+End` select the first / last child of
   the current parent.
 - `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
@@ -318,6 +325,11 @@ prefix list, use **File ▸ Secret word prefixes…**.
   switch the active parent to its previous / next sibling; `Esc` exits.
 - Structural jumps are disabled while the filter contains text; Up/Down,
   PgUp/PgDn and the ten-row jumps still work there.
+- The application **Navigation** menu groups Back/Forward/Go to Selector,
+  then Parent/Child, then the sibling jumps, then Up/Down 10 Rows. The tree
+  context menu's **Navigation** submenu contains only the row-local jumps
+  (Parent, Child, Sibling, Previous, Next, First, Last); history and ten-row
+  moves stay in the application menu and on their shortcuts.
 
 ### Choose a type or subtype from the keyboard
 
@@ -391,6 +403,8 @@ Overwrite to save your edits over disk, or Cancel.
 | `Ctrl+Alt+V`                   | Multi-paste: replace selected target values                  |
 | `Ctrl+↓` / `Ctrl+↑`            | Next / previous sibling                                      |
 | `Alt+↑` / `Alt+↓`              | Go to parent / go to child                                   |
+| `Alt+G`                        | Go to a sibling of the current node (tree focus)             |
+| `Ctrl+G`                       | Go to a node by selector (e.g. `$.a[0].b`)                   |
 | `Alt+←` / `Alt+→`              | Navigation history back / forward                            |
 | `Ctrl+Shift+Home` / `Ctrl+Shift+End` | First / last sibling of the current parent              |
 | `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` | Up / down ten visible rows                           |
