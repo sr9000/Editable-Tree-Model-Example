@@ -59,9 +59,9 @@ For plan-based work, execute exactly this loop:
 
 | Level | What it is | Boundary action |
 |:---|:---|:---|
-| epic | the user's whole request | `/clear` |
-| milestone | one commit-sized scope | `/compact` |
-| task | one delegated worker brief | `/context` |
+| epic | the user's whole request | `/clear` at a natural pause |
+| milestone | one commit-sized scope | ledger update — **no stop** (auto-compaction) |
+| task | one delegated worker brief | `/context` when convenient |
 
 The loop below iterates over **milestones**; each milestone is executed as
 one or more delegated **tasks**.
@@ -76,13 +76,16 @@ one or more delegated **tasks**.
    running by the work just committed — a `pgrep -f` waiter can match its own command line and spin
    forever; see `.claude/skills/teamwork/SKILL.md` §2b for the measured example and the fix.
 8. **Update `READ_AFTER_COMPACT.md`.** A committed item is a milestone; its file bodies, diffs
-   and worker reports are dead weight you re-read on every later turn. The ledger is what makes a
-   compaction cost nothing, so it is written *first*, always.
-9. **Check context, then compact — then end the turn.** If the session is running inside tmux you
-   issue `/context` and `/compact` yourself (`agents/tmux-self-drive.md`); if it is not, say
-   plainly that now is a cheap moment for the user to run it, and stop there. Check which case you
-   are in — `[ -n "$TMUX" ]` — instead of assuming either.
-10. Repeat — *after* the compaction, never before.
+   and worker reports are dead weight. The ledger is what makes the next automatic compaction cost
+   nothing, so it is written *first*, always.
+9. **Note the context configuration at change start.** Record the configured window and
+   auto-compaction threshold in the ledger (currently a ~300k-token auto-compact limit: 1M window
+   with a 700k buffer). If the change is likely to exceed that before it lands, say so then, while
+   the developer can still raise the window — not midway through a compaction.
+10. **Continue immediately — do not stop for a manual compaction.** The harness compacts
+    automatically. Manual `/compact` is optional at a natural pause, and `/clear` remains the epic
+    boundary; neither is a milestone step. Never claim a compaction you did not actually queue.
+11. Repeat.
 
 Hard rules:
 
@@ -92,11 +95,9 @@ Hard rules:
 - Do not batch milestones into one commit unless the plan says so.
 - Do not stop at "green but uncommitted". That is an unfinished task, not a handoff.
 - **Never push to `master`.** Feature branches only.
-- **Steps 8 and 9 are unconditional, and step 9 ends the turn.** Not "when context is high" —
-  every committed item, at any reading. There is no percentage that excuses skipping the
-  boundary, because the threshold *is* the loophole: mid-task you will always judge your current
-  context affordable and reason your way past it. A committed item you have not compacted after
-  is an item that is not done, and the next item does not begin.
+- **A milestone is done when its commit exists and the ledger is current.** Do not stop the turn
+  for a manual compaction: auto-compaction is configured and the ledger is what survives it. Never
+  mark a milestone `[x]` before the commit exists.
 
 ---
 
@@ -220,12 +221,11 @@ output tokens. Shrinking context and cutting turn count beat delegating more tas
 Both factors compound: context you fail to drop is re-read, and re-paid for, on every remaining
 turn of the session.
 
-The three boundary actions differ in kind, not just scope. `/context` only
-measures — it changes nothing and exists purely to catch pressure early.
-`/compact` keeps a lossy summary, so some continuity survives into the next
-milestone. `/clear` keeps nothing at all, so at an epic boundary the ledger
-is the only thing that bridges the gap — it must be written before the
-clear, never after, or the bridge does not exist when you need it.
+The context boundaries are still real, but the harness fires the milestone one for you. Auto-compaction
+is configured at roughly 300k tokens (a 1M window with a 700k buffer), so a milestone ends with a
+ledger update and the next milestone starts immediately. `/context` only measures; `/compact` is
+optional at a natural pause; `/clear` still closes an epic because it leaves no summary behind, and
+the ledger is the only thing that bridges the gap.
 
 **Part of your context is fixed and compaction cannot touch it.** Measured on this repo
 (2026-09-07, via `/context`): immediately after a compaction the window still held ~35.8k tokens
@@ -239,15 +239,12 @@ session* low matters as much as compacting at each one.
 
 Levers, by impact:
 
-1. **Make every milestone survivable, then compact at it.** No *tool* exposes your context size or
-   clears it, and an automatic compaction never warns you first — so the ledger, written at every
-   milestone, remains the only thing that crosses a compaction intact. What changes is who fires
-   the compaction. **In a tmux session you can run `/compact` and `/context` on yourself** by
-   typing into your own pane with `send-keys`; see `agents/tmux-self-drive.md` for the exact
-   mechanism, its deferred timing, and the things you must never send. Outside tmux they are still
-   the user's commands and the most you can do is say when compacting is cheap. Either way: write
-   the ledger *before* the compaction, never after, and never claim a compaction you did not
-   actually queue.
+1. **Make every milestone survivable, then keep moving.** The harness auto-compacts at roughly
+   300k tokens without warning, so the ledger written at every milestone is the only thing that
+   crosses it intact. Do not stop for `/compact`: update the ledger, commit, and start the next
+   milestone. Manual `/compact` is optional at a natural pause. At change start, record the
+   configured window and threshold in the ledger so the developer can raise them if the change
+   needs more room. `/clear` remains the epic boundary.
 2. **Delegate reading, not just writing.** Five large docs cost ~50k of permanent context, re-read
    on every later turn. Send a recon worker for a digest, or use a context-inheriting fork so the
    raw output never lands in the manager.
@@ -261,16 +258,16 @@ Levers, by impact:
 
 **Plan first — it is what creates the milestones.** A plan need not be complete or correct; the far
 items can be placeholders refined as you go, and a wrong one costs nothing because it was never
-load-bearing. Its real job is to manufacture the points at which work becomes durable and context
-can be dropped. Without a plan there is no natural place to compact, so context grows to the end of
-the session — which is how a session ends up spending most of its budget re-reading its own history.
+load-bearing. Its real job is to manufacture the points at which work becomes durable and the
+ledger is refreshed. Without a plan there is no durability point, so an automatic compaction can
+land anywhere and the session loses its thread.
 
 **Keep a ledger.** `READ_AFTER_COMPACT.md` at the repo root holds the goal in the user's own terms,
-item status, decisions already made, deliberately excluded scope, and the next action. Update it at
-every loop step and read it first after any compaction. Being able to *fire* a compaction from
-inside tmux does not make the ledger optional: compaction is lossy either way, the harness can
-still fire one unannounced, and a self-issued `/compact` with no ledger behind it destroys exactly
-the state you were about to need.
+item status, decisions already made, deliberately excluded scope, and the next action. Record the
+configured context window and auto-compact threshold in it when a change starts, so the developer
+can reconfigure before a long change hits the limit. Update it at every loop step and read it first
+after any compaction. Auto-compaction can fire unannounced, so a ledger with no entry behind it
+destroys exactly the state you were about to need.
 
 ---
 

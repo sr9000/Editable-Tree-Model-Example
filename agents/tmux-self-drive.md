@@ -1,8 +1,8 @@
 # Self-drive over tmux — running your own `/commands`
 
 _How an agent whose TUI is running inside a tmux pane issues slash commands to
-itself, reads its own screen, and compacts without asking the user._
-**Last updated:** 2026-09-07
+itself, reads its own screen, and can compact manually at a natural pause._
+**Last updated:** 2026-12-06
 
 ---
 
@@ -37,8 +37,8 @@ it inherits that pane's tmux variables:
   the server.
 - Add `-u` to every invocation; the launch procedure forces UTF-8 for a reason.
 
-If `$TMUX` is empty you are not self-drivable: fall back to the documented
-behaviour of telling the user that now is a cheap moment to run `/compact`.
+If `$TMUX` is empty you are not self-drivable: auto-compaction is configured, so
+no action is required; manual compaction remains the user's command.
 
 ---
 
@@ -240,14 +240,15 @@ is a confusing handoff to the human sitting in front of it.
 
 ## 5) The ones that matter: /compact and /clear
 
-With self-drive available, step 9 of the delivery loop changes from *ask* to
-*do* — but the preparation does not change at all, because both commands are
-lossy and both are unannounced to your future self.
+With self-drive available you can compact manually at a natural pause. This is
+optional: auto-compaction is configured at roughly 300k tokens, and the milestone
+loop no longer stops for it. The preparation still matters because both commands
+are lossy and both are unannounced to your future self.
 
 ```
-1. Commit the plan item and tick its checkbox.        (work is durable)
+1. Commit the milestone and tick its checkbox.        (work is durable)
 2. Update READ_AFTER_COMPACT.md.                       (the ledger is the only thing that survives)
-3. Detach the typist (long delay), THEN queue /compact or /clear, say so, end the turn.
+3. If compacting: detach the typist (long delay), THEN queue /compact or /clear, say so, end the turn.
 4. After it lands: read READ_AFTER_COMPACT.md first, before any source file.
 ```
 

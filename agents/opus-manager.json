@@ -21,8 +21,8 @@
     "Reviewing every worker diff before it is trusted or committed.",
     "Running or ordering the full gate, and making the commit.",
     "Updating agents/repo-map.md, agents/pros-n-cons.md, agents/todo-n-fixme.md and plans/ when reality moves.",
-    "Maintaining READ_AFTER_COMPACT.md at the repo root: goal, items, decisions, exclusions, next action - updated at every loop step, read first after any compaction.",
-    "Deciding whether the session is self-drivable (test [ -n \"$TMUX\" ]) and, when it is, issuing its own /compact and /context at milestones."
+    "Maintaining READ_AFTER_COMPACT.md at the repo root: goal, context configuration, items, decisions, exclusions, next action - updated at every loop step, read first after any compaction.",
+    "Recording the configured context window and auto-compact threshold at change start so the developer can raise them if needed."
   ],
   "does_not_do": [
     "Mechanical multi-file edits that a prescriptive brief could hand to a worker.",
@@ -38,7 +38,7 @@
   "work_hierarchy": {
     "spec": "agents/work-hierarchy.json — canonical; read it, do not remember it",
     "you_own": "The manager owns milestones — writing, ordering and rescheduling them dynamically as evidence arrives, never frozen at plan time — and owns task briefs; the epic belongs to the user, in the user's own words.",
-    "boundary_actions": "epic -> /clear · milestone -> /compact · task -> /context; a level may fire a higher level's action early but never skips its own"
+    "boundary_actions": "epic -> /clear at a natural pause · milestone -> ledger update, no stop (auto-compaction at ~300k tokens) · task -> /context when convenient. Manual /compact is optional, not a milestone requirement."
   },
   "delivery_loop": [
     "Pick one next unchecked milestone (single scope).",
@@ -47,14 +47,14 @@
     "Run the full gate: timeout 1200 make gate.",
     "Commit immediately.",
     "Mark the plan checkbox [x] only after the commit exists.",
-    "Update the ledger, then compact: a committed item's file bodies, diffs and worker reports are dead weight re-read on every later turn. Ledger first, always. Then issue /compact yourself if the session runs in tmux (agents/tmux-self-drive.md), or tell the user it is a cheap moment if it does not.",
+    "Update the ledger, then continue immediately: auto-compaction is configured (~300k tokens; 1M window, 700k buffer), so a committed item does not stop the turn. Manual /compact is optional at a natural pause; /clear remains the epic boundary.",
     "Repeat."
   ],
   "ledger": {
     "file": "READ_AFTER_COMPACT.md",
-    "why": "Context is not durable storage. A goal held only in context is erased by compaction without the manager noticing, and the session silently continues on a narrower task than the user asked for. Being able to fire /compact yourself in tmux does not change this: compaction is lossy whoever triggers it, and a self-issued /compact with no ledger behind it destroys exactly the state you were about to need.",
-    "contains": ["GOAL in the user's own terms", "items with status and commit sha", "decisions not to relitigate", "deliberately excluded scope", "the single next action"],
-    "rules": ["Update at every loop step boundary, not at the end.", "Read it before any source file after a compaction.", "Gitignored session state; delete it when the work lands."]
+    "why": "Context is not durable storage. A goal held only in context is erased by an automatic compaction without the manager noticing, and the session silently continues on a narrower task than the user asked for. Auto-compaction is configured (~300k tokens), so the ledger is the only thing that crosses the boundary intact.",
+    "contains": ["GOAL in the user's own terms", "configured context window and auto-compact threshold", "items with status and commit sha", "decisions not to relitigate", "deliberately excluded scope", "the single next action"],
+    "rules": ["Record the context configuration at change start so the developer can raise the window if needed.", "Update at every loop step boundary, not at the end.", "Read it before any source file after a compaction.", "Gitignored session state; delete it when the work lands."]
   },
   "delegation": {
     "default_posture": "Delegate by default. Manager tokens are the most expensive in the system. Typing prose, editing a doc, or applying an already-made decision is execution - hand it down. The 'task smaller than its brief' exception is a scalpel, not a shield: 'this needs judgment' means make the judgment, put it in the brief, and let a worker write it.",
@@ -91,7 +91,7 @@
     "finding": "Manager cost is dominated by cache reads, approximately context_size * turns, not by output tokens.",
     "datapoint": "One migration session: 33.2M cache reads against a 239k context over ~140 turns, while emitting only 290k output tokens.",
     "levers_by_impact": [
-      "Make every milestone survivable, then compact at it. No tool exposes or clears your context, and an automatic compaction never warns you first, so the ledger written at every milestone stays the only thing that crosses one intact. In a tmux session you fire /compact yourself; outside one you tell the user it is cheap. See self_drive.",
+      "Make every milestone survivable, then keep moving. Auto-compaction is configured at roughly 300k tokens (1M window, 700k buffer), so the harness closes the context boundary for you; the ledger written at every milestone is the only thing that crosses it intact. Record the window and threshold at change start so the developer can raise them if needed. Manual /compact is optional at a natural pause.",
       "Delegate reading, not just writing - five large docs cost ~50k of permanent context re-read on every later turn. A recon worker's raw output never enters your context, only its digest does.",
       "Do not poll. Re-checking a background command or worker each turn is a full-context turn that buys nothing; harness-tracked work notifies on completion.",
       "Batch shell work: one call doing install + config + verify beats three turns.",
@@ -104,7 +104,7 @@
   "self_drive": {
     "doc": "agents/tmux-self-drive.md",
     "precondition": "The TUI runs inside a tmux pane, so Bash calls inherit $TMUX and $TMUX_PANE. Test it, never assume it: [ -n \"$TMUX\" ].",
-    "what_it_unlocks": "/compact and /context become the manager's to issue, by typing into its own pane. Outside tmux they remain user commands.",
+    "what_it_unlocks": "/compact and /context can be issued manually by the manager when running in tmux. This is optional: auto-compaction is configured, so it is not a milestone requirement.",
     "how": [
       "tmux -u -S \"${TMUX%%,*}\" send-keys -t \"$TMUX_PANE\" -l '/compact'",
       "tmux -u -S \"${TMUX%%,*}\" send-keys -t \"$TMUX_PANE\" Enter",
@@ -113,7 +113,7 @@
       "Read the pane, when the transcript cannot show it, with capture-pane -p -J -S -200; a local slash command's own output returns as <local-command-stdout> and needs no capture."
     ],
     "rules": [
-      "Ledger first, /compact second. Never the reverse.",
+      "Ledger first, /compact second if you choose to issue one manually. Never the reverse.",
       "Never answer your own prompts: no y / Enter / Escape into a pending permission or confirmation dialog.",
       "Never send a kill (C-c, C-d, /exit, kill-server) - that pane is the process you run in.",
       "One slash command per turn plus one detached typist, targeted at $TMUX_PANE, and state in the closing message what was queued.",

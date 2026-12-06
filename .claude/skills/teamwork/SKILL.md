@@ -3,7 +3,7 @@ name: teamwork
 description: Run work in this repo under its manager/worker operating model — establish a green baseline, work one epic at a time through its milestones, delegate mechanical edits and recon as tasks to cold low-effort workers, verify every worker diff, run the full gate, and commit. Use when starting plan-based work, when delegating to subagents, when a worker escalates a blocker, or when the user asks to work as a team / manager / coordinator.
 argument-hint: [milestone or task to run through the loop]
 user-invocable: true
-version: 0.7.0
+version: 0.8.0
 ---
 
 # Teamwork — manager/worker delivery loop
@@ -36,14 +36,16 @@ role contracts must be.
 
 | Level | What it is | Written by | Executed by | Ends with | Boundary action |
 |:---|:---|:---|:---|:---|:---|
-| epic | a big, independent user request | the user, in their own words | manager, via its milestones | every milestone committed, gate green alone, ledger epic line checked | `/clear` |
-| milestone | a part of an epic ending in one commit on a green gate | manager | workers, via tasks | gate green alone, commit exists, checkbox `[x]`, ledger updated | `/compact` |
-| task | one piece of milestone work sized for a cold worker's brief | manager, as the brief | a worker | worker reports DONE/BLOCKED/PARTIAL, manager re-verifies independently | `/context` |
+| epic | a big, independent user request | the user, in their own words | manager, via its milestones | every milestone committed, gate green alone, ledger epic line checked | `/clear` at a natural pause |
+| milestone | a part of an epic ending in one commit on a green gate | manager | workers, via tasks | gate green alone, commit exists, checkbox `[x]`, ledger updated | ledger update — **no stop** (auto-compaction) |
+| task | one piece of milestone work sized for a cold worker's brief | manager, as the brief | a worker | worker reports DONE/BLOCKED/PARTIAL, manager re-verifies independently | `/context` when convenient |
 
-The boundary action is not advice: a level may fire a **higher** level's
-action early — a task with a huge payload may trigger `/compact` on the
-spot — but may never skip its own action, and never substitutes a lower
-level's action for its own.
+Auto-compaction is configured at roughly 300k tokens (a 1M window with a 700k
+buffer), so the harness closes the milestone boundary for you. The ledger is
+what survives it; a milestone therefore ends with a ledger update and the next
+milestone starts immediately. `/context` measures, `/compact` is optional at a
+natural pause, and `/clear` still closes an epic. Never claim a compaction you
+did not actually queue.
 
 "Plan item" is retired. Say milestone.
 
@@ -112,6 +114,7 @@ Before the first edit, write `READ_AFTER_COMPACT.md` at the repo root:
 ```markdown
 # READ AFTER COMPACT
 BRANCH: <branch> · BASELINE: <gate green? test count?>
+CONTEXT: <configured window> · auto-compact: <threshold> — raise the window if this change will exceed it
 
 ## EPIC QUEUE
 - ACTIVE: "<the user's ask, in their own words, in full>"
@@ -134,6 +137,8 @@ BRANCH: <branch> · BASELINE: <gate green? test count?>
 
 Rules that make it worth the tokens:
 
+- Record the configured context window and auto-compact threshold at change
+  start, so the developer can reconfigure before a long change hits the limit.
 - Update it at every loop step boundary — not at the end. A ledger written once
   is a ledger that is already wrong.
 - It is the **first** thing you read after a compaction, before any source file.
@@ -169,13 +174,15 @@ Execute exactly this, one item at a time:
    to check for, not a one-off. Fix: wait on a captured PID, or break
    self-matching with a bracket class such as `'[p]ackaging/docker/build.sh'`.
 8. **Update the ledger.** The committed item is a milestone: its file bodies,
-   diffs, worker reports and logs are now dead weight you re-read on every
-   remaining turn. Move what survives into the ledger — that comes first,
-   always, because compaction is lossy whoever fires it.
-9. **Check context, then compact. Then stop the turn.** In a tmux session,
-   issue `/context`, read it, and issue `/compact` yourself (§6b); outside one,
-   say plainly that now is a cheap moment for the user to run it, and stop.
-10. Repeat — *after* the compaction, never before.
+   diffs, worker reports and logs are now dead weight. Move what survives into
+   the ledger — always, because the next automatic compaction is where it has
+   to survive.
+9. **Continue immediately.** Auto-compaction is configured; do not stop the
+   turn for `/compact`. Manual `/compact` is optional at a natural pause and
+   `/clear` remains the epic boundary. If the change is larger than the
+   configured auto-compact budget, say so at change start, while the developer
+   can still raise the window.
+10. Repeat.
 
 Hard stops, no exceptions:
 
@@ -184,19 +191,10 @@ Hard stops, no exceptions:
 - Never push to `master`. Feature branches only.
 - Do not batch milestones into one commit unless the plan says so.
 - "Green but uncommitted" is an unfinished task, not a handoff.
-- **Steps 8 and 9 are unconditional, and step 9 ends the turn.** Not "when
-  context is high" — *every* committed item, at any reading, including 7%.
-  There is no percentage that excuses skipping it, because the threshold is
-  the loophole: a manager mid-task will always find its current context
-  affordable and reason its way past the boundary. Do not reason about it.
-  A committed item you have not compacted after is an item that is not done,
-  and the next item does not begin.
-
-  This is not a hypothetical. In the session that produced this rule the
-  manager committed a milestone, judged 7% context "obviously fine", walked
-  straight into the next item, and had to be halted by the user. Both this
-  file and `AGENTS.md` already said "compact at every milestone" — as advice.
-  Advice loses to momentum; a step with a stopping point does not.
+- **A milestone is done when its commit exists and the ledger is current.** Do
+  not stop for a manual compaction; auto-compaction handles context and the
+  ledger is what survives it. Never mark a milestone `[x]` before the commit
+  exists.
 
 ---
 
@@ -339,13 +337,12 @@ Never pull a full diff into your context to verify. Read the worker's detail
 file only when something failed.
 
 **Measure at the task boundary, not the milestone boundary.** Run `/context`
-after every 3-5 workers, not only at the milestone boundary in §2b step 9.
-Fire `/compact` preemptively, without waiting for the milestone, whenever a
-task returns a large payload — a long report, a generated document, a
-build log, a recon digest you have already acted on. Context pressure is
-created at task granularity but was previously only ever discovered at
-milestone granularity, several workers too late. See §6b for how to issue
-either command yourself.
+after every 3-5 workers to catch pressure early; auto-compaction is configured
+at roughly 300k tokens, so a manual `/compact` is no longer required at a
+milestone. If a task returns a large payload — a long report, a generated
+document, a build log, a recon digest you have already acted on — prefer
+dropping it or compacting manually at a natural pause. See §6b if the session
+is self-drivable.
 
 ---
 
@@ -397,31 +394,33 @@ See `AGENTS.md` §8 for the measured numbers. Both factors compound: a large
 context is re-read on *every* subsequent turn, so context you fail to drop is
 paid for again and again until the session ends.
 
-**No tool measures or clears your context.** `/context` and `/compact` are not
-on the tool surface — verified against the full deferred-tool list, not assumed
-— and an automatic compaction fires when the window fills without warning you
-first. So a milestone's job is unchanged: make it **survivable**, so that
-whichever compaction arrives costs you nothing.
+**Auto-compaction is configured at roughly 300k tokens** (a 1M window with a
+700k buffer), so the harness closes the milestone boundary without a manual
+command. A milestone's job is therefore to make itself **survivable**: write the
+ledger every time, so whichever compaction arrives costs you nothing.
 
 - **Update the ledger at every milestone.** It is the only thing that crosses a
   compaction intact. This is the whole reason it exists.
+- **Record the context budget at change start.** Note the window and threshold
+  in the ledger so the developer can raise them before a long change hits the
+  limit.
 - **Keep what you never need out of context in the first place.** This is the
   lever you genuinely control: a recon worker's raw output never enters your
   context, only its digest does. Prefer a worker over reading files yourself.
 
-What *has* changed is who fires the compaction — see §6b.
-
-**Never claim a compaction you did not actually queue.** Outside tmux you cannot
-cause one at all; inside it, a `send-keys` you did not issue did not happen. An
-instruction to do something impossible does not fail loudly — it is silently
-skipped, which is worse than a broken reference.
+Manual `/compact` remains available at a natural pause, and `/clear` remains the
+epic boundary. **Never claim a compaction you did not actually queue.** Outside
+tmux you cannot cause a manual one at all; inside it, a `send-keys` you did not
+issue did not happen.
 
 ---
 
-## 6b. Self-drive: your own `/commands` in a tmux session
+## 6b. Optional self-drive: your own `/commands` in a tmux session
 
-When the TUI runs inside tmux, a Bash call can type into the pane running you,
-so `/compact` and `/context` become yours to issue. **Check, do not assume:**
+Manual compaction is no longer a milestone step — auto-compaction handles that —
+but when the TUI runs inside tmux you may still choose to issue `/compact` or
+`/context` at a natural pause. A Bash call can type into the pane running you.
+**Check, do not assume:**
 
 ```bash
 [ -n "$TMUX" ] && echo "self-drive: yes ($TMUX_PANE)" || echo "self-drive: no"
@@ -464,24 +463,20 @@ The non-negotiables, in full in `agents/tmux-self-drive.md`:
   full-context turn that buys nothing.
 
 **This is the real reason to plan first (§2).** The plan is what manufactures
-the milestones. Without one there is no natural place to compact, so context
-grows to the end of the session — which is precisely how a session ends up
-spending most of its budget re-reading its own history.
+the milestones. They are durability points: each one commits, updates the ledger,
+and lets auto-compaction do its work without losing the thread.
 
 In order of impact:
 
-1. **Compact aggressively, and early.** This is the highest-leverage lever
-   because it is the only one that reduces cost *retroactively* for the whole
-   remaining session — every other lever only avoids adding more. Compact at
-   each committed item (§2b step 9), after a large recon digest has been acted
-   on, and before any long tail of verification turns — yourself when the
-   session is self-drivable (§6b), otherwise by telling the user. Do not wait
-   to be told the context is full; by then you have already paid for it on
-   every turn since it filled. If you are unsure whether something is still
-   needed, it is cheaper to drop it and re-read the one file you actually need
-   than to carry twenty you might. At an epic boundary the action is
-   `/clear`, not `/compact`, because epics are independent by construction and
-   a summary of a finished request is pure carried cost in the next one.
+1. **Keep the ledger current and let auto-compaction do its job.** The harness
+   compacts around 300k tokens. The ledger is the only thing that reduces the
+   cost of that compaction to zero, because it is written before the boundary.
+   Update it at each committed item (§2b step 8), after a large recon digest has
+   been acted on, and before any long tail of verification turns. A manual
+   `/compact` at a natural pause is optional; `/clear` at an epic boundary still
+   drops a finished request's summary entirely. If you are unsure whether
+   something is still needed, it is cheaper to drop it and re-read the one file
+   you actually need than to carry twenty you might.
 2. Delegate **reading**, not just writing — a recon worker's raw text never
    enters your context; only its digest does.
 3. Batch shell work — one call doing install + config + verify beats three
