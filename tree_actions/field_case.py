@@ -39,16 +39,24 @@ FIELD_CASE_LABELS: dict[FieldCase, str] = {
 
 _STANDARD_SEPARATORS = frozenset({"_", "-"})
 
+_WORD_STYLES: frozenset[FieldCase] = frozenset({"words_lower", "words_sentence", "words_title", "words_upper"})
 
-def _is_hard_separator(char: str) -> bool:
+
+def _is_hard_separator(char: str, *, spaces_as_boundaries: bool) -> bool:
+    if spaces_as_boundaries and char.isspace():
+        return False
     return not char.isalpha() and not char.isdigit() and char not in _STANDARD_SEPARATORS
 
 
-def _split_standard_parts(text: str) -> list[str]:
+def _is_word_boundary(char: str, *, spaces_as_boundaries: bool) -> bool:
+    return char in _STANDARD_SEPARATORS or (spaces_as_boundaries and char.isspace())
+
+
+def _split_standard_parts(text: str, *, spaces_as_boundaries: bool) -> list[str]:
     parts: list[str] = []
     current: list[str] = []
     for char in text:
-        if char in _STANDARD_SEPARATORS:
+        if _is_word_boundary(char, spaces_as_boundaries=spaces_as_boundaries):
             if current:
                 parts.append("".join(current))
                 current.clear()
@@ -86,16 +94,16 @@ def _split_cased_word(part: str) -> list[str]:
     return words
 
 
-def _segment_words(text: str) -> list[str]:
+def _segment_words(text: str, *, spaces_as_boundaries: bool) -> list[str]:
     words: list[str] = []
-    for part in _split_standard_parts(text):
+    for part in _split_standard_parts(text, spaces_as_boundaries=spaces_as_boundaries):
         for word in _split_cased_word(part):
             if word:
                 words.append(word.lower())
     return words
 
 
-def _tokenize(name: str) -> list[tuple[str, str | list[str]]]:
+def _tokenize(name: str, *, spaces_as_boundaries: bool) -> list[tuple[str, str | list[str]]]:
     tokens: list[tuple[str, str | list[str]]] = []
     segment_chars: list[str] = []
     separator_chars: list[str] = []
@@ -104,7 +112,7 @@ def _tokenize(name: str) -> list[tuple[str, str | list[str]]]:
         nonlocal segment_chars
         if not segment_chars:
             return
-        words = _segment_words("".join(segment_chars))
+        words = _segment_words("".join(segment_chars), spaces_as_boundaries=spaces_as_boundaries)
         if words:
             tokens.append(("segment", words))
         segment_chars = []
@@ -117,7 +125,7 @@ def _tokenize(name: str) -> list[tuple[str, str | list[str]]]:
         separator_chars = []
 
     for char in name.strip():
-        if _is_hard_separator(char):
+        if _is_hard_separator(char, spaces_as_boundaries=spaces_as_boundaries):
             flush_segment()
             separator_chars.append(char)
             continue
@@ -158,7 +166,7 @@ def _render_segment(words: list[str], target: FieldCase, *, first_segment: bool 
 
 
 def convert_field_name(name: str, target: FieldCase) -> str:
-    tokens = _tokenize(name)
+    tokens = _tokenize(name, spaces_as_boundaries=target not in _WORD_STYLES)
     if not any(kind == "segment" for kind, _ in tokens):
         return name
 

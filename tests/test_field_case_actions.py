@@ -277,6 +277,42 @@ def test_switch_selection_case_word_style_recursive_skips_array_elements(qtbot):
     }
 
 
+def test_convert_field_name_word_style_output_converts_back_to_identifier_styles():
+    for source in (
+        "some http field id",
+        "Some http field id",
+        "Some Http Field Id",
+        "SOME HTTP FIELD ID",
+    ):
+        assert convert_field_name(source, "snake_case") == "some_http_field_id"
+        assert convert_field_name(source, "SNAKE_CASE_UPPER") == "SOME_HTTP_FIELD_ID"
+        assert convert_field_name(source, "kebab-case") == "some-http-field-id"
+        assert convert_field_name(source, "KEBAB-CASE-UPPER") == "SOME-HTTP-FIELD-ID"
+        assert convert_field_name(source, "camelCase") == "someHttpFieldId"
+        assert convert_field_name(source, "PascalCase") == "SomeHttpFieldId"
+
+
+def test_convert_field_name_identifier_styles_collapse_space_runs():
+    assert convert_field_name("Some   http\tfield", "kebab-case") == "some-http-field"
+    assert convert_field_name("Some   http\tfield", "camelCase") == "someHttpField"
+
+
+def test_switch_document_case_round_trips_word_style_to_kebab(qtbot):
+    tab = _make_tab(qtbot, {"someHTTPField-id": 1, "api.v1_field-name": 2})
+
+    assert switch_document_case(tab.view, "words_sentence")
+    assert tab.model.root_item.to_json() == {
+        "Some http field id": 1,
+        "Api.v1 field name": 2,
+    }
+
+    assert switch_document_case(tab.view, "kebab-case")
+    assert tab.model.root_item.to_json() == {
+        "some-http-field-id": 1,
+        "api.v1-field-name": 2,
+    }
+
+
 def test_switch_document_case_word_style_rejects_name_collision(qtbot):
     tab = _make_tab(qtbot, {"foo_bar": 1, "foo bar": 2})
     before = tab.model.root_item.to_json()
