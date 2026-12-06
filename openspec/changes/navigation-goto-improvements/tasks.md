@@ -7,8 +7,8 @@
 
 ## 2. Selector parser and resolver
 
-- [ ] 2.1 Add `parse_selector` and `SelectorError` to `tree/selector.py`, covering `$`, `.name`, `["escaped"]` and `[index]`, and extend `tests/test_selector.py` with valid and malformed cases. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_selector.py -q`.
-- [ ] 2.2 Add `resolve_selector(root_item, text)` to `tree/selector.py`, returning a zero-based path and raising `SelectorError` for missing keys, out-of-range indices and wrong container types; add resolution tests to `tests/test_selector.py`. Verify with the targeted pytest command and `make check-tree-isolation`.
+- [x] 2.1 Add `parse_selector` and `SelectorError` to `tree/selector.py`, covering `$`, `.name`, `["escaped"]` and `[index]`, and extend `tests/test_selector.py` with valid and malformed cases. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_selector.py -q`.
+- [x] 2.2 Add `resolve_selector(root_item, text)` to `tree/selector.py`, returning a zero-based path and raising `SelectorError` for missing keys, out-of-range indices and wrong container types; add resolution tests to `tests/test_selector.py`. Verify with the targeted pytest command and `make check-tree-isolation`.
 
 ## 3. Global Go to Selector
 
