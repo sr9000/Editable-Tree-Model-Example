@@ -36,7 +36,8 @@ from documents.composition.marker import JsonTabWidgetMarker
 from documents.seams.document_protocol import Document
 from settings import APPLICATION_ID, WINDOW_DEFAULT_SIZE
 from tree_actions.clipboard import clipboard_to_tab_data
-from tree_actions.field_case import FIELD_CASE_LABELS, FIELD_CASE_ORDER, FieldCase
+from tree_actions.field_case import FIELD_CASE_GROUPS, FIELD_CASE_LABELS, FieldCase
+from tree_actions.field_case_warning import show_lossy_warning
 from tree_actions.structure import (
     collapse_all,
     delete_selection,
@@ -228,11 +229,14 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.actionsMenu.addSeparator()
         self.actionsMenu.addMenu(self.switchCaseMenu)
         self._switch_case_actions: dict[FieldCase, QAction] = {}
-        for case_style in FIELD_CASE_ORDER:
-            action = QAction(FIELD_CASE_LABELS[case_style], self)
-            action.setData(case_style)
-            self.switchCaseMenu.addAction(action)
-            self._switch_case_actions[case_style] = action
+        for group_index, group in enumerate(FIELD_CASE_GROUPS):
+            if group_index:
+                self.switchCaseMenu.addSeparator()
+            for case_style in group:
+                action = QAction(FIELD_CASE_LABELS[case_style], self)
+                action.setData(case_style)
+                self.switchCaseMenu.addAction(action)
+                self._switch_case_actions[case_style] = action
 
     def _setup_font_actions(self) -> None:
         self.viewSelectRegularFontAction = QAction("Select Regular Font...", self)
@@ -594,9 +598,12 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         view = self._current_view()
         if view is None:
             return
-        if switch_case_document(view, case_style):
+        result = switch_case_document(view, case_style)
+        if result:
             self.statusBar.showMessage(f"Switched field names to {FIELD_CASE_LABELS[case_style]}", 1500)
             self.update_actions()
+            if result.lossy:
+                show_lossy_warning(self, result.lossy)
 
     def expand_all(self) -> None:
         view = self._current_view()
