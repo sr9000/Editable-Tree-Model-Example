@@ -10,7 +10,8 @@ from tree.selector import selector_for_item
 from tree.types import BinaryContent, BinaryEncoding, BinaryFacets, JsonType, is_binary
 from tree_actions._tab_lookup import find_owning_tab
 from tree_actions.clipboard import copy_selection, copy_selection_value_only, copy_selection_with_name
-from tree_actions.field_case import FIELD_CASE_GROUPS, FIELD_CASE_LABELS
+from tree_actions.field_case import FIELD_CASE_GROUPS, FIELD_CASE_LABELS, FieldCase
+from tree_actions.field_case_warning import show_lossy_warning
 from tree_actions.paste import (
     has_clipboard_entries,
     paste_after,
@@ -257,9 +258,16 @@ def _add_switch_case_submenu(menu: QMenu, title: str, tree_view: QTreeView, *, r
             _add(
                 sub,
                 FIELD_CASE_LABELS[case_style],
-                lambda _checked=False, s=case_style: switch_selection_case(tree_view, s, recursive=recursive),
+                lambda _checked=False, s=case_style: _switch_case_with_warning(tree_view, s, recursive=recursive),
                 enabled=enabled,
             )
+
+
+def _switch_case_with_warning(tree_view: QTreeView, case_style: FieldCase, *, recursive: bool) -> bool:
+    result = switch_selection_case(tree_view, case_style, recursive=recursive)
+    if result and result.lossy:
+        show_lossy_warning(tree_view, result.lossy)
+    return bool(result)
 
 
 def _add_subtype_submenu(menu: QMenu, tree_view: QTreeView, rows: list) -> None:

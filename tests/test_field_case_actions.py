@@ -6,7 +6,13 @@ from PySide6.QtWidgets import QApplication
 from app.main_window import MainWindow
 from documents.tab import JsonTab
 from tree_actions.context_menu import show_context_menu
-from tree_actions.field_case import FIELD_CASE_GROUPS, FIELD_CASE_LABELS, FIELD_CASE_ORDER, convert_field_name
+from tree_actions.field_case import (
+    FIELD_CASE_GROUPS,
+    FIELD_CASE_LABELS,
+    FIELD_CASE_ORDER,
+    conversion_is_lossy,
+    convert_field_name,
+)
 from tree_actions.structure import switch_document_case, switch_selection_case
 from undo.commands import _SwitchFieldCaseCmd
 
@@ -29,6 +35,15 @@ def _select_rows(tab: JsonTab, *paths: tuple[int, ...]) -> None:
             tab.view_controller.source_to_view(tab.view_controller.index_from_path(path)),
             QItemSelectionModel.SelectionFlag.Select,
         )
+
+
+def _close_window(win: MainWindow) -> None:
+    tab = win._current_tab()
+    if tab is not None:
+        tab.undo_stack.setClean()
+    win.close()
+    win.deleteLater()
+    QApplication.processEvents()
 
 
 def test_field_case_group_order_and_labels():
@@ -122,6 +137,35 @@ def test_convert_field_name_snake_pascal_snake_roundtrip_keeps_digits():
     back = convert_field_name(pascal, "snake_case")
     assert pascal == "Http2ServerV1"
     assert back == original
+
+
+def test_convert_field_name_camel_pascal_join_word_and_number():
+    assert convert_field_name("level-1", "camelCase") == "level1"
+    assert convert_field_name("level_1", "camelCase") == "level1"
+    assert convert_field_name("level 1", "camelCase") == "level1"
+    assert convert_field_name("level-1", "PascalCase") == "Level1"
+    assert convert_field_name("some level 2", "camelCase") == "someLevel2"
+    assert convert_field_name("some level 2", "PascalCase") == "SomeLevel2"
+
+
+def test_convert_field_name_reverse_conversion_keeps_trailing_digits_attached():
+    assert convert_field_name("someLevel2", "snake_case") == "some_level2"
+    assert convert_field_name("someLevel2", "kebab-case") == "some-level2"
+
+
+def test_convert_field_name_accepts_lossy_word_number_join():
+    assert convert_field_name("x1 123", "camelCase") == "x1123"
+    assert convert_field_name("x1123", "snake_case") == "x1123"
+
+
+def test_conversion_is_lossy_detects_word_number_merges():
+    assert conversion_is_lossy("level-1", "camelCase")
+    assert conversion_is_lossy("some level 2", "camelCase")
+    assert conversion_is_lossy("x1 123", "camelCase")
+    assert conversion_is_lossy("x1 123", "PascalCase")
+    assert not conversion_is_lossy("some_http_field", "camelCase")
+    assert not conversion_is_lossy("http2Server", "kebab-case")
+    assert not conversion_is_lossy("some level 2", "snake_case")
 
 
 def test_switch_selection_case_non_recursive(qtbot):
@@ -229,9 +273,7 @@ def test_actions_menu_groups_switch_case_styles(qtbot):
     try:
         assert _menu_groups(win.switchCaseMenu) == _expected_case_groups()
     finally:
-        win.close()
-        win.deleteLater()
-        QApplication.processEvents()
+        _close_window(win)
 
 
 def test_context_menu_groups_switch_case_styles(qtbot):
@@ -352,3 +394,127 @@ def test_switch_document_case_word_style_noop_adds_no_undo_entry(qtbot):
 
     assert not switch_document_case(tab.view, "words_lower")
     assert tab.undo_stack.count() == count_before
+
+
+def test_switch_document_case_reports_lossy_renames(qtbot):
+    tab = _make_tab(qtbot, {"level-1": 1, "x1 123": 2, "plain_key": 3})
+    before = tab.model.root_item.to_json()
+    count_before = tab.undo_stack.count()
+
+    result = switch_document_case(tab.view, "camelCase")
+
+    assert result
+    assert result.changed
+    assert {rec["old_name"] for rec in result.lossy} == {"level-1", "x1 123"}
+    assert tab.model.root_item.to_json() == {"level1": 1, "x1123": 2, "plainKey": 3}
+    assert tab.undo_stack.count() == count_before + 1
+
+    tab.undo_stack.undo()
+    assert tab.model.root_item.to_json() == before
+
+
+def test_switch_selection_case_recursive_aggregates_lossy_keys(qtbot):
+    tab = _make_tab(qtbot, {"container": {"x1 123": 1, "some level 2": 2}})
+    _select_rows(tab, (0,))
+
+    result = switch_selection_case(tab.view, "camelCase", recursive=True)
+
+    assert result
+    assert len(result.lossy) == 2
+    assert {rec["old_name"] for rec in result.lossy} == {"x1 123", "some level 2"}
+    assert tab.model.root_item.to_json() == {"container": {"x1123": 1, "someLevel2": 2}}
+
+
+def test_switch_document_case_reports_no_lossy_for_reversible_conversion(qtbot):
+    tab = _make_tab(qtbot, {"some_http_field": 1})
+
+    result = switch_document_case(tab.view, "camelCase")
+
+    assert result
+    assert result.lossy == ()
+    assert tab.model.root_item.to_json() == {"someHttpField": 1}
+
+
+def test_actions_menu_shows_one_lossy_warning_for_document(qtbot, monkeypatch):
+    warnings: list[list[dict]] = []
+    monkeypatch.setattr(
+        "app.main_window.show_lossy_warning",
+        lambda _parent, lossy: warnings.append(list(lossy)),
+    )
+
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    try:
+        win._add_tab(data={"level-1": 1, "x1 123": 2})
+        tab = win._current_tab()
+
+        win._switch_case_actions["camelCase"].trigger()
+
+        assert len(warnings) == 1
+        assert {rec["old_name"] for rec in warnings[0]} == {"level-1", "x1 123"}
+        assert tab.model.root_item.to_json() == {"level1": 1, "x1123": 2}
+    finally:
+        _close_window(win)
+
+
+def test_actions_menu_does_not_warn_for_reversible_conversion(qtbot, monkeypatch):
+    warnings: list[list[dict]] = []
+    monkeypatch.setattr(
+        "app.main_window.show_lossy_warning",
+        lambda _parent, lossy: warnings.append(list(lossy)),
+    )
+
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    try:
+        win._add_tab(data={"some_http_field": 1})
+        tab = win._current_tab()
+
+        win._switch_case_actions["camelCase"].trigger()
+
+        assert warnings == []
+        assert tab.model.root_item.to_json() == {"someHttpField": 1}
+    finally:
+        _close_window(win)
+
+
+def _trigger_switch_case_action(tab: JsonTab, title: str, label: str) -> None:
+    tab.view.expandAll()
+    source = tab.view_controller.index_from_path((0,))
+    position = tab.view.visualRect(tab.view_controller.source_to_view(source)).center()
+    menu = show_context_menu(tab.view, position, execute=False)
+    submenu = _find_submenu(menu, title)
+    action = next(action for action in submenu.actions() if action.text() == label)
+    action.trigger()
+
+
+def test_context_menu_selection_shows_lossy_warning(qtbot, monkeypatch):
+    warnings: list[list[dict]] = []
+    monkeypatch.setattr(
+        "tree_actions.context_menu.show_lossy_warning",
+        lambda _parent, lossy: warnings.append(list(lossy)),
+    )
+    tab = _make_tab(qtbot, {"level-1": {"inner": 1}})
+    _select_rows(tab, (0,))
+
+    _trigger_switch_case_action(tab, "Switch Case", "camelCase")
+
+    assert len(warnings) == 1
+    assert [rec["old_name"] for rec in warnings[0]] == ["level-1"]
+    assert tab.model.root_item.to_json() == {"level1": {"inner": 1}}
+
+
+def test_context_menu_recursive_shows_one_warning_with_all_lossy_keys(qtbot, monkeypatch):
+    warnings: list[list[dict]] = []
+    monkeypatch.setattr(
+        "tree_actions.context_menu.show_lossy_warning",
+        lambda _parent, lossy: warnings.append(list(lossy)),
+    )
+    tab = _make_tab(qtbot, {"container": {"x1 123": 1, "some level 2": 2}})
+    _select_rows(tab, (0,))
+
+    _trigger_switch_case_action(tab, "Switch Case (Recursive)", "camelCase")
+
+    assert len(warnings) == 1
+    assert {rec["old_name"] for rec in warnings[0]} == {"x1 123", "some level 2"}
+    assert tab.model.root_item.to_json() == {"container": {"x1123": 1, "someLevel2": 2}}

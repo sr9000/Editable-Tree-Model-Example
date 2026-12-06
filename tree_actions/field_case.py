@@ -179,3 +179,20 @@ def convert_field_name(name: str, target: FieldCase) -> str:
         converted.append(_render_segment(cast(list[str], value), target, first_segment=segment_index == 0))
         segment_index += 1
     return "".join(converted)
+
+
+def _tokenized_words(name: str, *, spaces_as_boundaries: bool) -> list[str]:
+    words: list[str] = []
+    for kind, value in _tokenize(name, spaces_as_boundaries=spaces_as_boundaries):
+        if kind == "segment":
+            words.extend(cast(list[str], value))
+    return words
+
+
+def conversion_is_lossy(name: str, target: FieldCase) -> bool:
+    """Return True when the converted name no longer tokenizes to the same words."""
+    converted = convert_field_name(name, target)
+    spaces_as_boundaries = target not in _WORD_STYLES
+    return _tokenized_words(name, spaces_as_boundaries=spaces_as_boundaries) != _tokenized_words(
+        converted, spaces_as_boundaries=spaces_as_boundaries
+    )

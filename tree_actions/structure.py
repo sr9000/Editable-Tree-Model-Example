@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from PySide6.QtCore import QItemSelectionModel, QModelIndex
 from PySide6.QtWidgets import QTreeView
 
@@ -6,7 +8,7 @@ from tree.types import JsonType
 from tree_actions._tab_lookup import find_owning_tab
 from tree_actions.anchors import MoveAnchor, anchor_after_index, anchor_before_index
 from tree_actions.clipboard import copy_selection
-from tree_actions.field_case import FieldCase, convert_field_name
+from tree_actions.field_case import FieldCase, conversion_is_lossy, convert_field_name
 from tree_actions.selection import _index_path, _is_root_index, _resolve_model, _row0, _to_source_index, _to_view_index
 from tree_actions.selection import selected_source_rows as _selected_rows
 from tree_actions.selection import top_level_source_rows as _top_level_selected_rows
@@ -655,8 +657,20 @@ def _iter_subtree_rows(model, root_index: QModelIndex):
             stack.append(model.index(row, 0, current))
 
 
-def _collect_case_renames(model, roots: list, *, case_style: FieldCase, recursive: bool) -> list[dict]:
+@dataclass(frozen=True)
+class CaseSwitchResult:
+    changed: bool
+    lossy: tuple[dict, ...] = ()
+
+    def __bool__(self) -> bool:
+        return self.changed
+
+
+def _collect_case_renames(
+    model, roots: list, *, case_style: FieldCase, recursive: bool
+) -> tuple[list[dict], list[dict]]:
     renames: list[dict] = []
+    lossy: list[dict] = []
     seen_paths: set[tuple[int, ...]] = set()
     for source in roots:
         for row0 in _iter_subtree_rows(model, source) if recursive else [_row0(model, source)]:
@@ -675,8 +689,11 @@ def _collect_case_renames(model, roots: list, *, case_style: FieldCase, recursiv
             if path in seen_paths:
                 continue
             seen_paths.add(path)
-            renames.append({"path": path, "old_name": item.name, "new_name": new_name})
-    return renames
+            record = {"path": path, "old_name": item.name, "new_name": new_name}
+            renames.append(record)
+            if conversion_is_lossy(item.name, case_style):
+                lossy.append(record)
+    return renames, lossy
 
 
 def _apply_case_renames_direct(model, renames: list[dict]) -> bool:
@@ -714,33 +731,35 @@ def _apply_case_renames_direct(model, renames: list[dict]) -> bool:
     return changed
 
 
-def switch_selection_case(tree_view: QTreeView, case_style: FieldCase, *, recursive: bool = False) -> bool:
+def switch_selection_case(tree_view: QTreeView, case_style: FieldCase, *, recursive: bool = False) -> CaseSwitchResult:
     model, _proxy = _resolve_model(tree_view)
     if model is None:
-        return False
+        return CaseSwitchResult(False)
     rows = _top_level_selected_rows(tree_view) if recursive else _selected_rows(tree_view)
     # When root is selected, treat it as a whole-document operation.
     if any(idx.isValid() and _is_root_index(model, idx) for idx in rows):
         return switch_document_case(tree_view, case_style)
     roots = [idx for idx in rows if idx.isValid() and not _is_root_index(model, idx)]
     if not roots:
-        return False
+        return CaseSwitchResult(False)
 
-    renames = _collect_case_renames(model, roots, case_style=case_style, recursive=recursive)
+    renames, lossy = _collect_case_renames(model, roots, case_style=case_style, recursive=recursive)
     if not renames:
-        return False
+        return CaseSwitchResult(False)
 
     tab = _tab_of(tree_view)
     label = "switch case recursive" if recursive else "switch case"
     if tab is not None:
-        return tab.mutations.push_switch_field_case(renames, label=label)
-    return _apply_case_renames_direct(model, renames)
+        changed = tab.mutations.push_switch_field_case(renames, label=label)
+    else:
+        changed = _apply_case_renames_direct(model, renames)
+    return CaseSwitchResult(changed, tuple(lossy) if changed else ())
 
 
-def switch_document_case(tree_view: QTreeView, case_style: FieldCase) -> bool:
+def switch_document_case(tree_view: QTreeView, case_style: FieldCase) -> CaseSwitchResult:
     model, _proxy = _resolve_model(tree_view)
     if model is None:
-        return False
+        return CaseSwitchResult(False)
 
     roots: list[QModelIndex] = []
     if model.show_root:
@@ -751,14 +770,16 @@ def switch_document_case(tree_view: QTreeView, case_style: FieldCase) -> bool:
         for row in range(model.rowCount(QModelIndex())):
             roots.append(model.index(row, 0, QModelIndex()))
 
-    renames = _collect_case_renames(model, roots, case_style=case_style, recursive=True)
+    renames, lossy = _collect_case_renames(model, roots, case_style=case_style, recursive=True)
     if not renames:
-        return False
+        return CaseSwitchResult(False)
 
     tab = _tab_of(tree_view)
     if tab is not None:
-        return tab.mutations.push_switch_field_case(renames, label="switch case document", target_qname="$")
-    return _apply_case_renames_direct(model, renames)
+        changed = tab.mutations.push_switch_field_case(renames, label="switch case document", target_qname="$")
+    else:
+        changed = _apply_case_renames_direct(model, renames)
+    return CaseSwitchResult(changed, tuple(lossy) if changed else ())
 
 
 def expand_all(tree_view: QTreeView) -> bool:
