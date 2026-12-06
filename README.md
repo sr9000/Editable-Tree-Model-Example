@@ -301,6 +301,11 @@ prefix list, use **File ▸ Secret word prefixes…**.
 - `Alt+↑` selects the parent and `Alt+↓` opens a child picker
   (filterable names for objects, a numeric index for arrays).
 - `Alt+←` / `Alt+→` walk the per-tab navigation history.
+- `Ctrl+G` opens **Go to Selector** for the current tab. The input accepts a
+  canonical zero-based selector such as `$.a[0].b` or `$["key with spaces"]`
+  and is prefilled with the current node's selector. Invalid input shows an
+  inline error and leaves the dialog open; a valid jump reveals the node and
+  clears an active filter.
 - `Ctrl+Shift+Home` / `Ctrl+Shift+End` select the first / last child of
   the current parent.
 - `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
@@ -391,6 +396,7 @@ Overwrite to save your edits over disk, or Cancel.
 | `Ctrl+Alt+V`                   | Multi-paste: replace selected target values                  |
 | `Ctrl+↓` / `Ctrl+↑`            | Next / previous sibling                                      |
 | `Alt+↑` / `Alt+↓`              | Go to parent / go to child                                   |
+| `Ctrl+G`                       | Go to a node by selector (e.g. `$.a[0].b`)                   |
 | `Alt+←` / `Alt+→`              | Navigation history back / forward                            |
 | `Ctrl+Shift+Home` / `Ctrl+Shift+End` | First / last sibling of the current parent              |
 | `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` | Up / down ten visible rows                           |

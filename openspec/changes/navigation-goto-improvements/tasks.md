@@ -12,10 +12,10 @@
 
 ## 3. Global Go to Selector
 
-- [ ] 3.1 Add `SelectorGotoDialog` and `prompt_selector` in `documents/widgets/selector_goto.py` with a validator callback, inline error and accept blocked while invalid; add `tests/test_selector_goto_dialog.py`. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_selector_goto_dialog.py -q`.
-- [ ] 3.2 Add `current_selector()`, `go_to_selector(text)` and `prompt_go_to_selector()` to `documents/controllers/navigation.py`; the jump SHALL use `go_to_path(..., clear_filter=True)` and report a status when `$` is not visible. Add controller tests covering a valid jump, filter clearing, invalid input and the hidden-root case. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_tree_navigation.py -q`.
-- [ ] 3.3 Add `navigationGoToSelectorAction` to `ui/mainwindow.py` at the top of the Navigation menu with `Ctrl+G`, wire it in `app/main_window_actions.py`, and enable it whenever a tab is open in `app/main_window_actions.update_actions`. Add a menu/action test to `tests/test_shortcuts_and_menu.py`. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_shortcuts_and_menu.py -q`.
-- [ ] 3.4 Document `Ctrl+G` and the selector input in `README.md`, then verify the documented shortcut matches the action text and `QAction.shortcut()`.
+- [x] 3.1 Add `SelectorGotoDialog` and `prompt_selector` in `documents/widgets/selector_goto.py` with a validator callback, inline error and accept blocked while invalid; add `tests/test_selector_goto_dialog.py`. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_selector_goto_dialog.py -q`.
+- [x] 3.2 Add `current_selector()`, `go_to_selector(text)` and `prompt_go_to_selector()` to `documents/controllers/navigation.py`; the jump SHALL use `go_to_path(..., clear_filter=True)` and report a status when `$` is not visible. Add controller tests covering a valid jump, filter clearing, invalid input and the hidden-root case. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_tree_navigation.py -q`.
+- [x] 3.3 Add `navigationGoToSelectorAction` to `ui/mainwindow.py` at the top of the Navigation menu with `Ctrl+G`, wire it in `app/main_window_actions.py`, and enable it whenever a tab is open in `app/main_window_actions.update_actions`. Add a menu/action test to `tests/test_shortcuts_and_menu.py`. Verify with `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/test_shortcuts_and_menu.py -q`.
+- [x] 3.4 Document `Ctrl+G` and the selector input in `README.md`, then verify the documented shortcut matches the action text and `QAction.shortcut()`.
 
 ## 4. Go to Sibling and menu structure
 

@@ -479,3 +479,86 @@ def test_other_navigation_exits_parent_mode(qtbot):
 
     assert tab.navigation.go_next_sibling()
     assert tab.navigation.active_parent_depth is None
+
+
+def test_current_selector_is_canonical(qtbot):
+    tab = _make_tab(qtbot, {"a": [{"b": 1}], "the key": 2})
+
+    _select(tab)
+    assert tab.navigation.current_selector() == "$"
+
+    _select(tab, 1)
+    assert tab.navigation.current_selector() == '$["the key"]'
+
+    _select(tab, 0, 0, 0)
+    assert tab.navigation.current_selector() == "$.a[0].b"
+
+
+def test_go_to_selector_jumps_and_expands_ancestors(qtbot):
+    tab = _make_tab(qtbot, {"a": [{"b": 1}], "c": 2})
+    _select(tab, 1)
+
+    assert tab.navigation.go_to_selector("$.a[0].b")
+    assert _path(tab) == (0, 0, 0)
+    assert tab.view.isExpanded(tab.view_controller.source_to_view(tab.view_controller.index_from_path((0, 0))))
+
+
+def test_go_to_selector_clears_an_active_filter(qtbot):
+    tab = _make_tab(qtbot, {"a": 1, "target": {"x": 2}})
+    _select(tab, 0)
+    tab.search_edit.setText("x")
+    tab.view_controller.apply_filter()
+    QApplication.processEvents()
+
+    assert tab.navigation.go_to_selector("$.target.x")
+    assert tab.search_edit.text() == ""
+    assert _path(tab) == (1, 0)
+
+
+def test_go_to_selector_reports_invalid_input(qtbot):
+    statuses: list[str] = []
+    tab = _make_tab(qtbot, {"a": 1}, statuses=statuses)
+    _select(tab, 0)
+
+    assert tab.navigation.go_to_selector("$.missing") is False
+    assert _path(tab) == (0,)
+    assert "missing key" in statuses[-1]
+
+
+def test_go_to_selector_reports_hidden_root(qtbot):
+    statuses: list[str] = []
+    tab = _make_tab(qtbot, {"a": 1}, show_root=False, statuses=statuses)
+    _select(tab, 0)
+
+    assert tab.navigation.go_to_selector("$") is False
+    assert _path(tab) == (0,)
+    assert "Root is not shown" in statuses[-1]
+
+
+def test_prompt_go_to_selector_prefills_and_validates_the_current_selector(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2})
+    _select(tab, 0)
+    captured: dict[str, object] = {}
+
+    def _prompt(parent, initial_text, validator):
+        captured["initial"] = initial_text
+        captured["invalid"] = validator("not a selector")
+        captured["valid"] = validator("$.b")
+        return "$.b"
+
+    monkeypatch.setattr(navigation_module, "prompt_selector", _prompt)
+
+    assert tab.navigation.prompt_go_to_selector()
+    assert captured["initial"] == "$.a"
+    assert "Invalid selector" in str(captured["invalid"])
+    assert captured["valid"] is None
+    assert _path(tab) == (1,)
+
+
+def test_prompt_go_to_selector_cancel_does_nothing(qtbot, monkeypatch):
+    tab = _make_tab(qtbot, {"a": 1, "b": 2})
+    _select(tab, 0)
+    monkeypatch.setattr(navigation_module, "prompt_selector", lambda parent, initial, validator: None)
+
+    assert tab.navigation.prompt_go_to_selector() is False
+    assert _path(tab) == (0,)

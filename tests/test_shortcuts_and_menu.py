@@ -210,3 +210,37 @@ def test_tab_tooltip_uses_full_path(qtbot):
         win.close()
         win.deleteLater()
         QApplication.processEvents()
+
+
+def test_go_to_selector_action_is_window_scoped_and_tab_gated(qtbot, monkeypatch):
+    win = MainWindow(yaml_filename="")
+    qtbot.addWidget(win)
+    try:
+        win.update_actions()
+        assert not win.navigationGoToSelectorAction.isEnabled()
+
+        tab = win._add_tab(data={"a": {"b": 1}}, file_path=None)
+        assert tab is not None
+        win.update_actions()
+
+        assert win.navigationGoToSelectorAction.isEnabled()
+        assert win.navigationGoToSelectorAction.shortcut().toString() == "Ctrl+G"
+        assert win.navigationGoToSelectorAction.text().replace("&", "").startswith("Go to Selector")
+        assert win.navigationGoToSelectorAction in win.navigationMenu.actions()
+
+        triggered: list[bool] = []
+        monkeypatch.setattr(
+            tab.navigation,
+            "prompt_go_to_selector",
+            lambda: triggered.append(True) or True,
+        )
+        win.navigationGoToSelectorAction.trigger()
+        assert triggered == [True]
+    finally:
+        for i in range(win.tabWidget.count()):
+            maybe_tab = win.tabWidget.widget(i)
+            if isinstance(maybe_tab, JsonTab):
+                maybe_tab.undo_stack.setClean()
+        win.close()
+        win.deleteLater()
+        QApplication.processEvents()

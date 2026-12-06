@@ -19,7 +19,9 @@ from documents.controllers.navigation_paths import (
     step_for_child,
 )
 from documents.widgets.child_picker import prompt_child_index, prompt_child_name
+from documents.widgets.selector_goto import prompt_selector
 from state.display_preferences import get_array_index_base
+from tree.selector import SelectorError, resolve_selector, selector_for_item
 from tree.types import JsonType
 
 
@@ -713,6 +715,42 @@ class JsonTabNavigationController:
         if isinstance(child.name, str) and child.name:
             return f"[{display_index}] {child.name}"
         return f"[{display_index}]"
+
+    # ------------------------------------------------------------------
+    # Selector jumps
+    # ------------------------------------------------------------------
+    def current_selector(self) -> str:
+        row0 = self.current_source_row()
+        if not row0.isValid():
+            return "$"
+        item = self._tab.model.get_item(row0)
+        if item is None:
+            return "$"
+        return selector_for_item(item)
+
+    def _validate_selector(self, text: str) -> str | None:
+        try:
+            resolve_selector(self._tab.model.root_item, text)
+        except SelectorError as exc:
+            return str(exc)
+        return None
+
+    def go_to_selector(self, text: str) -> bool:
+        try:
+            path = resolve_selector(self._tab.model.root_item, text)
+        except SelectorError as exc:
+            self._status(str(exc))
+            return False
+        if not path and not self._tab.model.show_root:
+            self._status("Root is not shown")
+            return False
+        return self.go_to_path(path, clear_filter=True)
+
+    def prompt_go_to_selector(self) -> bool:
+        text = prompt_selector(self._tab.view, self.current_selector(), self._validate_selector)
+        if text is None:
+            return False
+        return self.go_to_selector(text)
 
     # ------------------------------------------------------------------
     # Event filter

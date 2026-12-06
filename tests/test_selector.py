@@ -5,8 +5,14 @@ from __future__ import annotations
 import pytest
 
 from tree.model import JsonTreeModel
-from tree.selector import (SelectorError, SelectorIndexStep, SelectorKeyStep,
-                           parse_selector, resolve_selector, selector_for_item)
+from tree.selector import (
+    SelectorError,
+    SelectorIndexStep,
+    SelectorKeyStep,
+    parse_selector,
+    resolve_selector,
+    selector_for_item,
+)
 
 
 def _model() -> JsonTreeModel:

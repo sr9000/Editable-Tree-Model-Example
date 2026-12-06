@@ -81,6 +81,7 @@
     <property name="title">
      <string>&amp;Navigation</string>
     </property>
+    <addaction name="navigationGoToSelectorAction"/>
     <addaction name="navigationGoToParentAction"/>
     <addaction name="navigationPreviousSiblingAction"/>
     <addaction name="navigationNextSiblingAction"/>
@@ -251,6 +252,14 @@
   <action name="navigationForwardAction">
    <property name="text">
     <string>&amp;Forward&#9;Alt+Right</string>
+   </property>
+  </action>
+  <action name="navigationGoToSelectorAction">
+   <property name="text">
+    <string>Go to &amp;Selector…&#9;Ctrl+G</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+G</string>
    </property>
   </action>
   <action name="viewExpandAllAction">
