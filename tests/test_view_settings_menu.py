@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSettings
 
 from app.main_window import MainWindow
+from documents.tab import JsonTab
 from settings import APPLICATION_ID, BINARY_INFERENCE_MIN_BYTES
 from state.display_preferences import (
     DEFAULT_ARRAY_INDEX_BASE,
@@ -118,6 +119,15 @@ def test_array_index_choice_persists_and_updates_check_state(qtbot):
     presenter.array_index_actions[1].trigger()
     assert get_array_index_base() == 1
     assert presenter.array_index_actions[1].isChecked()
+
+
+def test_new_tab_uses_persisted_index_base(qtbot):
+    set_array_index_base(0)
+    tab = JsonTab(lambda *_: None, data={"a": [10]}, show_root=True)
+    qtbot.addWidget(tab)
+
+    index = tab.view_controller.index_from_path((0, 0))
+    assert tab.model.data(index.siblingAtColumn(0)) == "#0"
 
 
 def test_max_navigation_items_prompt_persists(qtbot, monkeypatch):

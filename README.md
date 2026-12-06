@@ -217,6 +217,12 @@ null foreground, muted text falls back to the palette's base foreground.
   layout.
 - Built-in light/dark themes, type icons, follow-system mode, and
   optional user-theme hot reload.
+- **View > Display Options** sets the array index display base and the
+  maximum number of navbar items, and holds the base64 inference
+  minimum. Array indices default to `1-based`: the tree Name column
+  reads `#1` and the navbar reads `[1]` for the first array child.
+  Choose `0-based` for `#0`/`[0]`. Stored paths, selectors and the
+  go-to-child index input stay zero-based either way.
 
 ### Safety and ergonomics
 
@@ -291,9 +297,9 @@ prefix list, use **File ▸ Secret word prefixes…**.
   the current parent.
 - `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` move ten visible rows at a
   time, including inside a filtered view.
-- The parent-nodes line in the status bar is clickable. Its segment menu
-  offers Go To This Node, Go To Prev/Next, Go To Sibling and Go To Child.
-  Parent-node jumps remember the path below the segment — object levels
+- The navbar in the status bar is clickable. Its item menu offers Go To
+  This Node, Go To Prev/Next, Go To Sibling and Go To Child.
+  Parent-node jumps remember the path below the item — object levels
   match by key name and array levels by index — so a branch can be compared
   under different parents. Go To This Node and any other selection clear
   that remembered path.

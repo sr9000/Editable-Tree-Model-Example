@@ -12,6 +12,7 @@ from delegates.type_delegate import JsonTypeDelegate
 from delegates.value import ValueDelegate
 from documents.states.editing_controller import TreeAction
 from documents.widgets.navbar import NavBar
+from state.display_preferences import get_array_index_base
 from tree.filter_proxy import TreeFilterProxy
 from tree.model import JsonTreeModel
 from tree_actions.context_menu import show_context_menu
@@ -136,6 +137,7 @@ def init_model(tab: "JsonTab", model_data: Any, show_root: bool, prebuilt_model:
         prebuilt_model.set_icon_provider(tab.appearance.icon_provider)
         tab.editing.model = prebuilt_model
     tab.model.attach_view(tab.view_state.view)
+    tab.model.set_array_index_base(get_array_index_base())
     tab.view_state.proxy = TreeFilterProxy(tab)
     tab.view_state.proxy.setSourceModel(tab.model)
 

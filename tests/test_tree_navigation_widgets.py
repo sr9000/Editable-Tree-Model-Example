@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QToolButt
 from documents.controllers import navigation as navigation_module
 from documents.tab import JsonTab
 from documents.widgets.child_picker import ArrayChildPickerDialog, ObjectChildPickerDialog
+from state.display_preferences import set_array_index_base
 
 
 def _make_tab(qtbot, data, *, show_root: bool = True, statuses=None):
@@ -48,10 +49,38 @@ def test_navbar_shows_root_to_current_and_marks_current(qtbot):
 
 
 def test_navbar_uses_array_indices(qtbot):
+    set_array_index_base(1)
     tab = _make_tab(qtbot, {"a": [10, {"b": 2}]})
-    _select(tab, 0, 1)
+    _select(tab, 0, 0)
 
-    assert tab.view_state.navbar.item_labels() == ["$", "a", "[1]"]
+    navbar = tab.view_state.navbar
+    assert navbar.item_labels() == ["$", "a", "[1]"]
+
+    set_array_index_base(0)
+    navbar.refresh_from_current()
+    assert navbar.item_labels() == ["$", "a", "[0]"]
+
+
+def test_navbar_array_menu_labels_honour_index_base(qtbot):
+    set_array_index_base(1)
+    tab = _make_tab(qtbot, {"a": [10, 20]})
+    _select(tab, 0, 0)
+
+    assert tab.navigation.sibling_label((0, 0), 1) == "[2]"
+
+    set_array_index_base(0)
+    assert tab.navigation.sibling_label((0, 0), 1) == "[1]"
+
+
+def test_qualified_name_stays_zero_based_under_display_base(qtbot):
+    tab = _make_tab(qtbot, {"a": [10, 20]})
+    index = tab.view_controller.index_from_path((0, 0))
+
+    set_array_index_base(1)
+    assert tab.view_controller.qualified_name(index).endswith(".a[0]")
+
+    set_array_index_base(0)
+    assert tab.view_controller.qualified_name(index).endswith(".a[0]")
 
 
 def test_navbar_button_click_selects_ancestor(qtbot):
@@ -236,6 +265,25 @@ def test_go_to_child_array_uses_index_prompt(qtbot, monkeypatch):
 
     assert tab.navigation.go_to_child()
     assert tab.view_controller.current_path() == (0, 2)
+
+
+def test_go_to_child_array_input_stays_zero_based_under_display_base(qtbot, monkeypatch):
+    set_array_index_base(1)
+    tab = _make_tab(qtbot, {"arr": [10, 20, 30]})
+    _select(tab, 0)
+    captured: dict[str, object] = {}
+
+    def _prompt(parent, count, label_for_index=None, initial_index=None):
+        captured["count"] = count
+        captured["label0"] = label_for_index(0) if label_for_index is not None else None
+        return 0
+
+    monkeypatch.setattr(navigation_module, "prompt_child_index", _prompt)
+
+    assert tab.navigation.go_to_child()
+    assert captured["count"] == 3
+    assert str(captured["label0"]).startswith("[0]")
+    assert tab.view_controller.current_path() == (0, 0)
 
 
 def test_go_to_child_leaf_reports_status(qtbot):

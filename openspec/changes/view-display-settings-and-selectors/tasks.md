@@ -15,11 +15,11 @@
 
 ## 2. Array index display base
 
-- [ ] 2.1 Add an `array_index_base` value to `JsonTreeModel` (default `1`), pass it through `display_role_value()`, and format array Name cells as `#{row + base - 1}`; verify `tests/test_type_editing.py` and `tests/test_phase_5_5_search_filter.py` still pass at the default and add `0-based` cases.
-- [ ] 2.2 Initialize each tab's model from `get_array_index_base()` in the documents bootstrap path; verify a newly opened tab shows the persisted base without touching the model directly.
-- [ ] 2.3 Format array labels in `NavBar._build_items()` and `JsonTabNavigationController._label_for_path()` with the same base; verify `tests/test_tree_navigation_widgets.py` covers `[0]` and `[1]` for the first array child and Prev/Next labels.
-- [ ] 2.4 Confirm `qualified_name()`, schema-error display and the array child picker remain zero-based; verify with selector and child-picker tests under both display bases.
-- [ ] 2.5 Document the Array indices setting in `README.md` and verify the documented behaviour matches the menu wording.
+- [x] 2.1 Add an `array_index_base` value to `JsonTreeModel` (default `1`), pass it through `display_role_value()`, and format array Name cells as `#{row + base - 1}`; verify `tests/test_type_editing.py` and `tests/test_phase_5_5_search_filter.py` still pass at the default and add `0-based` cases.
+- [x] 2.2 Initialize each tab's model from `get_array_index_base()` in the documents bootstrap path; verify a newly opened tab shows the persisted base without touching the model directly.
+- [x] 2.3 Format array labels in `NavBar._build_items()` and `JsonTabNavigationController._label_for_path()` with the same base; verify `tests/test_tree_navigation_widgets.py` covers `[0]` and `[1]` for the first array child and Prev/Next labels.
+- [x] 2.4 Confirm `qualified_name()`, schema-error display and the array child picker remain zero-based; verify with selector and child-picker tests under both display bases.
+- [x] 2.5 Document the Array indices setting in `README.md` and verify the documented behaviour matches the menu wording.
 
 ## 3. Navigation limit and nested overflow menus
 

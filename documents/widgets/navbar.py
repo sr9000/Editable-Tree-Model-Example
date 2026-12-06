@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
+from state.display_preferences import get_array_index_base
 from tree.codecs.bytes_codec import decode_detected
 from tree.item import JsonTreeItem
 from tree.types import TEXT_FAMILY, JsonType, is_binary
@@ -133,7 +134,7 @@ class NavBar(QWidget):
             parent_item = chain_item.parent_item
             parent_type = parent_item.json_type if parent_item is not None else None
             if parent_type is JsonType.ARRAY:
-                label = f"[{chain_item.row()}]"
+                label = f"[{chain_item.row() + get_array_index_base()}]"
             elif isinstance(chain_item.name, str) and chain_item.name:
                 label = chain_item.name
             else:

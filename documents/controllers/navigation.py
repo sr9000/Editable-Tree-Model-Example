@@ -19,6 +19,7 @@ from documents.controllers.navigation_paths import (
     step_for_child,
 )
 from documents.widgets.child_picker import prompt_child_index, prompt_child_name
+from state.display_preferences import get_array_index_base
 from tree.types import JsonType
 
 
@@ -369,7 +370,7 @@ class JsonTabNavigationController:
             return None
         parent = item.parent_item
         if parent is not None and parent.json_type is JsonType.ARRAY:
-            return f"[{item.row()}]"
+            return f"[{item.row() + get_array_index_base()}]"
         return str(item.name)
 
     def segment_parent_path(self, path: tuple[int, ...]) -> tuple[int, ...] | None:
