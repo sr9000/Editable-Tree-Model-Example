@@ -87,10 +87,15 @@ def set_manual_theme_name(name: str) -> None:
     s.sync()
 
 
-def resolve_active_theme(registry: ThemeRegistry, app: QGuiApplication) -> ThemeSpec:
+def resolve_active_theme(
+    registry: ThemeRegistry,
+    app: QGuiApplication,
+    *,
+    system_mode: Literal["light", "dark"] | None = None,
+) -> ThemeSpec:
     follow_system = get_follow_system()
 
-    mode = detect_system_mode(app)
+    mode = system_mode if system_mode is not None else detect_system_mode(app)
     if follow_system:
         preferred_name = get_preferred_theme_name(mode)
         try:

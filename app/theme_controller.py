@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
+from typing import Literal
 
-from PySide6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, QUrl, Slot
+from PySide6.QtCore import QFileSystemWatcher, QObject, QProcess, Qt, QTimer, QUrl, Slot
 from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
@@ -22,6 +24,7 @@ from state.theme_settings import (
     set_watch_user_dir,
 )
 from themes import ThemeRegistry
+from themes.auto import detect_system_mode
 from themes.icon_provider import IconProvider
 from themes.spec import ThemeSpec
 
@@ -72,10 +75,13 @@ class ThemeController:
 
         self._suppress_scheme_signal: bool = False
         self._scheme_proxy: _ColorSchemeProxy | None = None
+        self._gsettings_monitor: QProcess | None = None
+        self._last_system_mode: Literal["light", "dark"] | None = None
 
         app = QGuiApplication.instance()
         if isinstance(app, QGuiApplication):
-            self._theme = resolve_active_theme(self._theme_registry, app)
+            self._last_system_mode = detect_system_mode(app)
+            self._theme = resolve_active_theme(self._theme_registry, app, system_mode=self._last_system_mode)
             style_hints = app.styleHints()
             if has_color_scheme_changed_signal(style_hints):
                 self._scheme_proxy = _ColorSchemeProxy(parent, self)
@@ -85,6 +91,7 @@ class ThemeController:
         self._icon_provider = self._theme_registry.build_icon_provider(self._theme)
         self._apply_app_palette(self._theme)
         self._sync_app_color_scheme(self._theme)
+        self._start_gsettings_monitor()
 
         if get_watch_user_dir():
             self.refresh_theme_watcher_paths()
@@ -159,15 +166,52 @@ class ThemeController:
             return
         pal = QPalette(app.palette())
         palette = theme.palette
-        pal.setColor(QPalette.ColorRole.Base, palette.base_bg)
-        pal.setColor(QPalette.ColorRole.AlternateBase, palette.alternate_bg)
-        pal.setColor(QPalette.ColorRole.Text, palette.base_fg)
-        pal.setColor(QPalette.ColorRole.WindowText, palette.base_fg)
-        pal.setColor(QPalette.ColorRole.Highlight, palette.selection_bg)
-        pal.setColor(QPalette.ColorRole.HighlightedText, palette.selection_fg)
+        base_fg = palette.base_fg
+        base_bg = palette.base_bg
+        alternate_bg = palette.alternate_bg
+        selection_fg = palette.selection_fg
+        selection_bg = palette.selection_bg
+        accent = palette.accent
+        muted_fg = palette.affix_text if palette.affix_text is not None else base_fg
+
+        role_colors = {
+            QPalette.ColorRole.Base: base_bg,
+            QPalette.ColorRole.AlternateBase: alternate_bg,
+            QPalette.ColorRole.Text: base_fg,
+            QPalette.ColorRole.WindowText: base_fg,
+            QPalette.ColorRole.Window: alternate_bg,
+            QPalette.ColorRole.Button: alternate_bg,
+            QPalette.ColorRole.ButtonText: base_fg,
+            QPalette.ColorRole.BrightText: selection_fg,
+            QPalette.ColorRole.ToolTipBase: alternate_bg,
+            QPalette.ColorRole.ToolTipText: base_fg,
+            QPalette.ColorRole.PlaceholderText: muted_fg,
+            QPalette.ColorRole.Link: accent,
+            QPalette.ColorRole.LinkVisited: accent,
+            QPalette.ColorRole.Highlight: selection_bg,
+            QPalette.ColorRole.HighlightedText: selection_fg,
+        }
+        for role, color in role_colors.items():
+            pal.setColor(role, color)
+
         accent_role = accent_color_role()
         if accent_role is not None:
-            pal.setColor(accent_role, palette.accent)
+            pal.setColor(accent_role, accent)
+
+        # Frame/bevel roles used by Fusion widgets (menus, scrollbars, buttons).
+        pal.setColor(QPalette.ColorRole.Light, alternate_bg.lighter(120))
+        pal.setColor(QPalette.ColorRole.Midlight, alternate_bg.lighter(110))
+        pal.setColor(QPalette.ColorRole.Mid, alternate_bg.darker(110))
+        pal.setColor(QPalette.ColorRole.Dark, base_bg.darker(140))
+        pal.setColor(QPalette.ColorRole.Shadow, base_bg.darker(180))
+
+        for role in (
+            QPalette.ColorRole.Text,
+            QPalette.ColorRole.WindowText,
+            QPalette.ColorRole.ButtonText,
+        ):
+            pal.setColor(QPalette.ColorGroup.Disabled, role, muted_fg)
+
         app.setPalette(pal)
 
     def _sync_app_color_scheme(self, theme: ThemeSpec) -> None:
@@ -244,7 +288,9 @@ class ThemeController:
         if checked:
             app = QGuiApplication.instance()
             if isinstance(app, QGuiApplication):
-                self.apply_theme(resolve_active_theme(self._theme_registry, app))
+                mode = detect_system_mode(app)
+                self._last_system_mode = mode
+                self.apply_theme(resolve_active_theme(self._theme_registry, app, system_mode=mode))
             return
 
         set_manual_theme_name(self._theme.name)
@@ -343,12 +389,35 @@ class ThemeController:
     def on_system_color_scheme_changed(self, *_args) -> None:
         if self._suppress_scheme_signal:
             return
-        if not get_follow_system():
-            return
         app = QGuiApplication.instance()
         if not isinstance(app, QGuiApplication):
             return
-        self.apply_theme(resolve_active_theme(self._theme_registry, app))
+        mode = detect_system_mode(app)
+        self._last_system_mode = mode
+        if not get_follow_system():
+            return
+        self.apply_theme(resolve_active_theme(self._theme_registry, app, system_mode=mode))
+
+    def _start_gsettings_monitor(self) -> None:
+        """Watch GNOME's color-scheme key for live changes under Wayland.
+
+        Qt's Wayland platform plugin does not always emit
+        ``QStyleHints.colorSchemeChanged`` when the GNOME appearance preference
+        changes, so watch the underlying GSettings key as well.
+        """
+        if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+            return
+        monitor = QProcess(self._parent)
+        monitor.readyReadStandardOutput.connect(self._on_gsettings_monitor_output)
+        monitor.start("gsettings", ["monitor", "org.gnome.desktop.interface", "color-scheme"])
+        self._gsettings_monitor = monitor
+
+    def _on_gsettings_monitor_output(self) -> None:
+        if self._gsettings_monitor is None:
+            return
+        data = self._gsettings_monitor.readAllStandardOutput().data().decode("utf-8", "ignore")
+        if "color-scheme" in data:
+            self.on_system_color_scheme_changed()
 
     def shutdown(self) -> None:
         """Detach the color-scheme proxy so this controller stops responding after window close.
@@ -359,6 +428,13 @@ class ThemeController:
         ``proxy.on_changed`` is a proper ``@Slot()`` on a ``QObject`` subclass, so
         ``disconnect()`` is clean and raises no warnings.
         """
+        if self._gsettings_monitor is not None:
+            monitor = self._gsettings_monitor
+            self._gsettings_monitor = None
+            if monitor.state() != QProcess.ProcessState.NotRunning:
+                monitor.kill()
+            monitor.waitForFinished(200)
+
         if self._scheme_proxy is None:
             return
         app = QGuiApplication.instance()
