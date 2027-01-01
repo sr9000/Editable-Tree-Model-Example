@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -6,6 +7,24 @@ from PySide6.QtWidgets import QApplication
 
 from app.main_window import MainWindow
 from app.runtime_compat import meipass_root
+
+
+def _configure_bundled_qt_plugins() -> None:
+    """Force frozen builds to use the Qt plugins bundled inside the executable.
+
+    Host-shell Qt environment variables (notably an inherited
+    ``QT_QPA_PLATFORM_PLUGIN_PATH``) can otherwise point Qt at a system plugin
+    directory that lacks the Wayland QPA plugin, making
+    ``QT_QPA_PLATFORM=wayland`` fail inside the AppImage.
+    """
+    root = meipass_root()
+    if root is None:
+        return
+    plugins = root / "PySide6" / "Qt" / "plugins"
+    platforms = plugins / "platforms"
+    if platforms.is_dir():
+        os.environ["QT_PLUGIN_PATH"] = str(plugins)
+        os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(platforms)
 
 
 def _resolve_app_icon() -> QIcon:
@@ -28,6 +47,7 @@ def main():
     if len(sys.argv) == 2:
         filename = sys.argv[1]
 
+    _configure_bundled_qt_plugins()
     app = QApplication(sys.argv)
     # Force the cross-platform Fusion style so hover/selection palettes are
     # consistent and themable on every platform. Notably it tames the bright
