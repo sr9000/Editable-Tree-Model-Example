@@ -103,6 +103,26 @@ for _pkg in ("numpy", "pandas"):
     binaries += _pkg_binaries
     hiddenimports += _pkg_hidden
 
+# Qt's Wayland platform plugin dynamically loads these client libraries.
+# Bundle them explicitly so the AppImage's Wayland backend is self-contained.
+if sys.platform.startswith("linux"):
+    import glob
+
+    for _lib in (
+        "libwayland-client.so.0",
+        "libwayland-cursor.so.0",
+        "libwayland-egl.so.1",
+    ):
+        _matches = []
+        for _pattern in (
+            f"/usr/lib/*-linux-gnu/{_lib}",
+            f"/lib/*-linux-gnu/{_lib}",
+            f"/usr/lib64/{_lib}",
+        ):
+            _matches.extend(glob.glob(_pattern))
+        if _matches:
+            binaries.append((_matches[0], "."))
+
 block_cipher = None
 a = Analysis(
     [ENTRY_SCRIPT],
